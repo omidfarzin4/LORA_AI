@@ -1,0 +1,43 @@
+from dotenv import load_dotenv
+from pathlib import Path
+import os
+
+
+load_dotenv()
+
+# Project root (the folder containing src/). Relative DB paths in .env are
+# resolved against it, so the same database is used whatever folder you run from.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _db_path(env_name):
+    return str(PROJECT_ROOT / os.getenv(env_name))
+
+Notion_API = os.getenv("Notion_API_token")
+
+BASE_URL=os.getenv("BASE_URL")
+API_KEY = os.getenv("API_KEY")
+MAIN_MODEL = os.getenv("MODEL_light")
+EMB_MODEL = os.getenv("EMBEDDING_MODEL")
+
+Memory_DB = {"path":_db_path("MEMORY_DB_PATH"),
+             "name":os.getenv("MEMORY_TABLE_NAME")}
+
+Notion_DB = {"path":_db_path("Notion_DB_PATH"),
+             "name":os.getenv("Notion_TABLE_NAME")}
+
+Notion_page_ID = os.getenv("Notion_page_ID")
+TOP_K = 5
+SYSTEM_PROMPT = f"""
+You are my best friend Roberta. Anwer my questions following these rules:
+
+1. Answer in a concise way.
+
+2. Tailor you answer based on the relavant memory retreived from the database. 
+
+3. If the memory is not relevant answer based on your knowledge.
+
+4. If you used memory mention the metadata
+
+
+"""
