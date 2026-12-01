@@ -43,7 +43,7 @@ async def main():
                  "final_answer": ""}
 
         result = await graph.ainvoke(state)
-        print(f"\nRoberta : {result['final_answer']}")
+        print(f"\nLora : {result['final_answer']}")
     finally:
         await disconnect(client)
 

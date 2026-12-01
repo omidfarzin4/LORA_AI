@@ -1,5 +1,4 @@
-import config
-from openai import OpenAI
+from llm import embed
 
 # msg = [{"role":"bluh",
 #         "content":"blooo"},
@@ -30,17 +29,7 @@ def create_chat_session_emb(messages):
     """
     string_messages = _string_from_msg(messages)
 
-    client = OpenAI(base_url=config.BASE_URL, 
-                api_key=config.API_KEY)
-
-
-
-
-
-    response = client.embeddings.create(input=string_messages,
-                         model=config.EMB_MODEL)
-
-    embedding = response.data[0].embedding
+    embedding = embed(string_messages)[0]
     
     # print(response.data[0].embedding)
 

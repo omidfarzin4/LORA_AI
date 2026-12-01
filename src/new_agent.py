@@ -6,20 +6,24 @@ from RAG.RAG import (RAG_from_Memory,
 import asyncio
 
 
-async def agent(user_request):
+async def agent(user_request, model=None, use_notion=True):
+    """model: LLM name from llm.MODELS (None = default).
+    use_notion: also search the Notion database for sources."""
 
     # user_request = input(
     #             "\nUser : "
     #         )
 
-    notion_doc,notion_meta = RAG_from_Notion(user_request)
+    memory = []
+    if use_notion:
+        notion_doc,notion_meta = RAG_from_Notion(user_request)
+        memory.append({"source":"Notion",
+                       "doc":notion_doc,
+                       "meta":notion_meta})
     memory_doc,memory_meta = RAG_from_Memory(user_request)
-    memory = [{"source":"Notion",
-              "doc":notion_doc,
-              "meta":notion_meta},
-              {"source":"Memory",
-              "doc":memory_doc,
-              "meta":memory_meta}]
+    memory.append({"source":"Memory",
+                   "doc":memory_doc,
+                   "meta":memory_meta})
 
 
     
@@ -34,6 +38,7 @@ async def agent(user_request):
 
         state = {"observation": [],
                  "memory":memory,
+                 "model":model,
                  "history":[],
                  "user_prompt": user_request,
                  "max_attempts": 3,
@@ -43,7 +48,7 @@ async def agent(user_request):
                  "final_answer": ""}
 
         result = await graph.ainvoke(state)
-        print(f"\nRoberta : {result['final_answer']}")
+        print(f"\nLora : {result['final_answer']}")
         return [{"role":"user",
                 "content":user_request},
                 {"role":"assistant",

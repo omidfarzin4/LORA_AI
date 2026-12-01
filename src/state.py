@@ -3,6 +3,7 @@ from typing import TypedDict, Any
 class AgentState(TypedDict):
     history:list
     memory:list
+    model: Any          # LLM name, or None for the default
     observation: list
     user_prompt: str
     max_attempts: int

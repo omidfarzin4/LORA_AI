@@ -1,11 +1,9 @@
-"""Vector store (Chroma) + OpenAI embeddings + answer generation."""
+"""Vector store (Chroma) + answer generation. LLM and embedding calls live in llm.py."""
 
 import chromadb
-from openai import OpenAI
 
 import config
-
-AI_client =OpenAI(base_url=config.BASE_URL, api_key=config.API_KEY)
+from llm import chat_sync, embed  # embed is re-exported for Notion/ingest.py
 
 _chroma = chromadb.PersistentClient(path=config.Notion_DB["path"])
 collection = _chroma.get_or_create_collection(
@@ -22,16 +20,6 @@ Use only the provided excerpts when there is an answer otherwise try to
 answer yourself but mention the source is yours. If they don't contain
 the answer, say so. Each excerpt starts with the section, page title and last-edited date it came from.
 Cite the pages you used by section, title and date if your answers were according to excerpts."""
-
-def embed(texts: list[str]) -> list[list[float]]:
-    vectors = []
-    for i in range(0, len(texts), 100):  # stay well under the per-request input limit
-        resp = AI_client.embeddings.create(
-            model=config.EMB_MODEL, input=texts[i : i + 100]
-        )
-        vectors.extend(d.embedding for d in resp.data)
-    return vectors
-
 
 def search(question: str, k: int = config.TOP_K, stakeholder: str | None = None) -> list[dict]:
     """Top-k matching chunks, optionally limited to one stakeholder's meetings."""
@@ -61,15 +49,12 @@ def answer(question: str, k: int = config.TOP_K, stakeholder: str | None = None)
         return {"answer": "No matching pages are indexed. Run ingest.py first.", "sources": []}
 
     context = "\n\n---\n\n".join(f"Source: {h['url']}\n{h['text']}" for h in hits)
-    resp = AI_client.chat.completions.create(
-        model=config.MAIN_MODEL,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": f"Workspace excerpts:\n\n{context}\n\nQuestion: {question}"},
-        ],
-    )
+    reply = chat_sync([
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": f"Workspace excerpts:\n\n{context}\n\nQuestion: {question}"},
+    ])
     sources = {
         h["page_id"]: {"stakeholder": h["stakeholder"], "title": h["title"], "url": h["url"]}
         for h in hits
     }
-    return {"answer": resp.choices[0].message.content, "sources": list(sources.values())}
+    return {"answer": reply, "sources": list(sources.values())}

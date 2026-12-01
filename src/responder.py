@@ -1,5 +1,6 @@
 import config
-from planner import llm, format_observations, format_sources
+from llm import chat
+from planner import format_observations, format_sources
 
 
 async def respond(state) -> str:
@@ -30,6 +31,4 @@ Answer the user's question:
         {"role": "system", "content": config.SYSTEM_PROMPT},
         {"role": "user", "content": user_prompt},
     ]
-    response = await llm.chat.completions.create(model=config.MAIN_MODEL,
-                                                 messages=messages)
-    return response.choices[0].message.content
+    return await chat(messages, model=state.get("model"))

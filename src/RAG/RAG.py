@@ -1,12 +1,9 @@
-from openai import OpenAI
 import os
 import config
 import chromadb
+from llm import embed
 
 Database = chromadb.PersistentClient(path = config.Memory_DB["path"])
-
-client = OpenAI(base_url=config.BASE_URL, 
-                api_key=config.API_KEY)
 
 try:
      collection = Database.get_collection(config.Memory_DB["name"])
@@ -38,11 +35,7 @@ def RAG_from_Memory(request,top_k = 3):
 
 
 
-    response = client.embeddings.create(input=request,
-                                        model=config.EMB_MODEL)
-
-    # embedded_req = response.data[0].embedding
-    embedded_req = [x.embedding for x in response.data ]
+    embedded_req = embed(request)
 
     conversation_results = collection.query(query_embeddings=embedded_req,
                                             n_results=top_k,
@@ -62,11 +55,7 @@ def RAG_from_Notion(request,top_k = 3):
     except Exception as e:
           print(f"Error: {e}")
 
-    response = client.embeddings.create(input=request,
-                                        model=config.EMB_MODEL)
-
-    # embedded_req = response.data[0].embedding
-    embedded_req = [x.embedding for x in response.data ]
+    embedded_req = embed(request)
 
     conversation_results = collection.query(query_embeddings=embedded_req,
                                             n_results=top_k,

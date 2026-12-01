@@ -1,11 +1,7 @@
 from mcp_client import discover_tools
-import config
-from openai import AsyncOpenAI
+from llm import chat
 import json
 import re
-
-
-llm = AsyncOpenAI(base_url=config.BASE_URL, api_key=config.API_KEY)
 
 FINISH = {"tool": "FINISH"}
 
@@ -129,9 +125,8 @@ Available sources:
         {"role": "user", "content": user_prompt},
     ]
 
-    response = await llm.chat.completions.create(model=config.MAIN_MODEL,
-                                                 messages=messages)
-    plan = _parse_plan(response.choices[0].message.content)
+    reply = await chat(messages, model=state.get("model"))
+    plan = _parse_plan(reply)
 
     if plan["tool"] != "FINISH" and plan["tool"] not in tool_names:
         print(f"Planner chose unknown tool {plan['tool']!r}, finishing.")

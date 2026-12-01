@@ -17,6 +17,7 @@ Notion_API = os.getenv("Notion_API_token")
 
 BASE_URL=os.getenv("BASE_URL")
 API_KEY = os.getenv("API_KEY")
+OPENAI_API_KEY = os.getenv("OpenAI_API_token")
 MAIN_MODEL = os.getenv("MODEL_light")
 EMB_MODEL = os.getenv("EMBEDDING_MODEL")
 
@@ -29,7 +30,7 @@ Notion_DB = {"path":_db_path("Notion_DB_PATH"),
 Notion_page_ID = os.getenv("Notion_page_ID")
 TOP_K = 5
 SYSTEM_PROMPT = f"""
-You are my best friend Roberta. Anwer my questions following these rules:
+You are my best friend Lora. Anwer my questions following these rules:
 
 1. Answer in a concise way.
 
