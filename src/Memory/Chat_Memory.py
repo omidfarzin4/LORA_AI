@@ -7,13 +7,16 @@ from llm import embed
 #         {"role":"Teacher",
 #         "content":"teacher oashtia skakat."}]
 
-def _string_from_msg(messages):
+def string_from_msg(messages):
     """This is a helper function that turns a message list consisting of content dictionaries
     to a set of string"""
     txt = ""
     for msg in messages:
-        answer = msg["role"] + ":\n" + msg["content"] + "\n" + 30* "-" + "\n"
-        txt += answer
+        if msg["role"] == "system":
+            pass
+        else:
+            answer = msg["role"] + ":\n" + msg["content"] + "\n" + 30* "-" + "\n"
+            txt += answer
     return txt
 
 def _create_summary_from_session_content():
@@ -27,7 +30,7 @@ def create_chat_session_emb(messages):
     function. 
     The output is the embedding and string_messages.
     """
-    string_messages = _string_from_msg(messages)
+    string_messages = string_from_msg(messages)
 
     embedding = embed(string_messages)[0]
     

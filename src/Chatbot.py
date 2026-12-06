@@ -1,5 +1,5 @@
 
-from new_agent import agent
+from agent import agent
 
 from Memory.Chat_Memory import create_chat_session_emb
 from Memory.MemoryDB import Add_to_Memorydb

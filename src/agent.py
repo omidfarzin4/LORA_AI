@@ -6,20 +6,24 @@ from RAG.RAG import (RAG_from_Memory,
 import asyncio
 
 
-async def main():
+async def agent(user_request, model=None, use_notion=True,history = None ):
+    """model: LLM name from llm.MODELS (None = default).
+    use_notion: also search the Notion database for sources."""
 
-    user_request = input(
-                "\nUser : "
-            )
+    # user_request = input(
+    #             "\nUser : "
+    #         )
 
-    notion_doc,notion_meta = RAG_from_Notion(user_request)
+    memory = []
+    if use_notion:
+        notion_doc,notion_meta = RAG_from_Notion(user_request)
+        memory.append({"source":"Notion",
+                       "doc":notion_doc,
+                       "meta":notion_meta})
     memory_doc,memory_meta = RAG_from_Memory(user_request)
-    memory = [{"source":"Notion",
-              "doc":notion_doc,
-              "meta":notion_meta},
-              {"source":"Notion",
-              "doc":memory_doc,
-              "meta":memory_meta}]
+    memory.append({"source":"Memory",
+                   "doc":memory_doc,
+                   "meta":memory_meta})
 
 
     
@@ -34,7 +38,8 @@ async def main():
 
         state = {"observation": [],
                  "memory":memory,
-                 "history":[],
+                 "model":model,
+                 "history":history or [],
                  "user_prompt": user_request,
                  "max_attempts": 3,
                  "action_list": [],
@@ -44,9 +49,14 @@ async def main():
 
         result = await graph.ainvoke(state)
         print(f"\nLora : {result['final_answer']}")
+        return [{"role":"user",
+                "content":user_request},
+                {"role":"assistant",
+                 "content":result["final_answer"]}]
     finally:
         await disconnect(client)
+        print("Disconnected from MCP server!!")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(agent(user_request=input("\nUser : ")))

@@ -3,8 +3,8 @@
 import chromadb
 
 import config
-from llm import chat_sync, embed  # embed is re-exported for Notion/ingest.py
-
+# from llm import chat_sync, embed  # embed is re-exported for Notion/ingest.py
+from llm import embed
 _chroma = chromadb.PersistentClient(path=config.Notion_DB["path"])
 collection = _chroma.get_or_create_collection(
    config.Notion_DB["name"], metadata={"hnsw:space": "cosine"}
@@ -43,18 +43,18 @@ def stakeholders() -> list[str]:
     return sorted({m["stakeholder"] for m in metas})
 
 
-def answer(question: str, k: int = config.TOP_K, stakeholder: str | None = None) -> dict:
-    hits = search(question, k, stakeholder)
-    if not hits:
-        return {"answer": "No matching pages are indexed. Run ingest.py first.", "sources": []}
+# def answer(question: str, k: int = config.TOP_K, stakeholder: str | None = None) -> dict:
+#     hits = search(question, k, stakeholder)
+#     if not hits:
+#         return {"answer": "No matching pages are indexed. Run ingest.py first.", "sources": []}
 
-    context = "\n\n---\n\n".join(f"Source: {h['url']}\n{h['text']}" for h in hits)
-    reply = chat_sync([
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"Workspace excerpts:\n\n{context}\n\nQuestion: {question}"},
-    ])
-    sources = {
-        h["page_id"]: {"stakeholder": h["stakeholder"], "title": h["title"], "url": h["url"]}
-        for h in hits
-    }
-    return {"answer": reply, "sources": list(sources.values())}
+#     context = "\n\n---\n\n".join(f"Source: {h['url']}\n{h['text']}" for h in hits)
+#     reply = chat_sync([
+#         {"role": "system", "content": SYSTEM_PROMPT},
+#         {"role": "user", "content": f"Workspace excerpts:\n\n{context}\n\nQuestion: {question}"},
+#     ])
+#     sources = {
+#         h["page_id"]: {"stakeholder": h["stakeholder"], "title": h["title"], "url": h["url"]}
+#         for h in hits
+#     }
+#     return {"answer": reply, "sources": list(sources.values())}

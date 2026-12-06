@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import streamlit as st
 
 import llm
-from new_agent import agent
+from agent import agent
 from Memory.Chat_Memory import create_chat_session_emb
 from Memory.MemoryDB import Add_to_Memorydb
 
@@ -78,8 +78,9 @@ if prompt := st.chat_input("Ask Lora..."):
         try:
             with st.spinner("Thinking..."):
                 exchange = asyncio.run(agent(user_request=prompt,
-                                             model=llm.MODELS[model_label],
-                                             use_notion=use_notion))
+                             model=llm.MODELS[model_label],
+                             use_notion=use_notion,
+                             history=list(history)))
         except Exception as e:
             st.error(f"The agent failed: {e}")
         else:

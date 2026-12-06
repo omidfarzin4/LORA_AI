@@ -20,6 +20,10 @@ API_KEY = os.getenv("API_KEY")
 OPENAI_API_KEY = os.getenv("OpenAI_API_token")
 MAIN_MODEL = os.getenv("MODEL_light")
 EMB_MODEL = os.getenv("EMBEDDING_MODEL")
+PLANNER_MODEL = {"eco":"gpt-5.5",
+                 "pro":"gpt-5.4-mini"}
+RESPONDER_MODEL = {"local":[os.getenv("MODEL_light"),os.getenv("MODEL_heavy")],
+                   "api":["gpt-5.4-mini","gpt-5.5"]}
 
 Memory_DB = {"path":_db_path("MEMORY_DB_PATH"),
              "name":os.getenv("MEMORY_TABLE_NAME")}
@@ -28,7 +32,9 @@ Notion_DB = {"path":_db_path("Notion_DB_PATH"),
              "name":os.getenv("Notion_TABLE_NAME")}
 
 Notion_page_ID = os.getenv("Notion_page_ID")
+
 TOP_K = 5
+
 SYSTEM_PROMPT = f"""
 You are my best friend Lora. Anwer my questions following these rules:
 

@@ -1,6 +1,8 @@
 import config
-from llm import chat
+# from llm import chat
+from llm import responder_llm
 from planner import format_observations, format_sources
+from Memory.Chat_Memory import string_from_msg
 
 
 async def respond(state) -> str:
@@ -15,6 +17,9 @@ Sources (search results from the user's Notion and past conversations in Memory)
 Tool results gathered so far:
 {format_observations(state["observation"])}
 ===============
+Current session conversation history:
+{string_from_msg(state["history"])}
+
 Answer the user's question:
 1. Base your answer on the sources and tool results above. First decide which sources
    actually relate to the question; ignore the rest, since search always returns something.
@@ -31,4 +36,4 @@ Answer the user's question:
         {"role": "system", "content": config.SYSTEM_PROMPT},
         {"role": "user", "content": user_prompt},
     ]
-    return await chat(messages, model=state.get("model"))
+    return await responder_llm(messages, model=state.get("model"))

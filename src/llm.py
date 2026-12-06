@@ -1,19 +1,20 @@
-"""All LLM calls go through this file: chat models and the embedding model.
 
-To add a chat model later, add it to MODELS (label shown in the dashboard -> model name).
 
-    chat(messages, model)       async chat call (agent: planner, responder)
-    chat_sync(messages, model)  same, for synchronous code (Notion/rag.py)
-    embed(texts)                embeddings (RAG search, Memory saving, Notion ingest)
-"""
 import asyncio
-import os
+import logging
 import weakref
+import os
+from openai import OpenAI, AsyncOpenAI, APIError, APITimeoutError, RateLimitError
 
-from openai import AsyncOpenAI, OpenAI
+import config
 
-import config  # loads .env
+logger = logging.getLogger(__name__)
 
+# AsyncOpenAI clients hold connections tied to the event loop that opened them.
+# Streamlit calls asyncio.run() per message, so keep one client per loop.
+_async_clients = weakref.WeakKeyDictionary()
+_sync_client = None
+_sync_client_embb = OpenAI(base_url=config.BASE_URL, api_key=config.API_KEY)
 
 # Local models (BASE_URL / API_KEY): only the ones configured in .env.
 LOCAL_MODELS = {label: name for label, name in {
@@ -30,56 +31,72 @@ OPENAI_MODELS = {label: name for label, name in {
 }.items() if name} if config.OPENAI_API_KEY else {}
 
 MODELS = {**LOCAL_MODELS, **OPENAI_MODELS}
-
+EMBEDDING_MODEL = config.EMB_MODEL
 DEFAULT_MODEL = config.MAIN_MODEL
 
-# Not selectable on purpose: the vectors already stored in memorydb/ and
-# Notiondb/ were made with this model, and a different one can't search them.
-EMBEDDING_MODEL = config.EMB_MODEL
 
-# A synchronous client is not tied to an event loop, so one shared client is fine.
-_sync_client = OpenAI(base_url=config.BASE_URL, api_key=config.API_KEY)
+def _is_local(model) -> bool:
+    local = [m for m in config.RESPONDER_MODEL["local"] if m]
+    return model in local
 
 
-# One client per event loop. An AsyncOpenAI client keeps pooled connections tied
-# to the loop that opened them, so a client shared across asyncio.run() calls
-# (as Streamlit does on every message) fails with "Event loop is closed".
-_clients = weakref.WeakKeyDictionary()
-
-
-def _is_openai(model) -> bool:
-    return model in OPENAI_MODELS.values()
-
-
-def get_client(model=None) -> AsyncOpenAI:
-    """The async client for this event loop and provider (OpenAI or local)."""
+def client_picker(model) -> AsyncOpenAI:
+    """Async client for this event loop: local server or OpenAI."""
     loop = asyncio.get_running_loop()
-    clients = _clients.setdefault(loop, {})
-    provider = "openai" if _is_openai(model) else "local"
+    clients = _async_clients.setdefault(loop, {})
+    provider = "local" if _is_local(model) else "openai"
     if provider not in clients:
-        if provider == "openai":
-            clients[provider] = AsyncOpenAI(api_key=config.OPENAI_API_KEY)
+        if provider == "local":
+            clients[provider] = AsyncOpenAI(api_key=config.API_KEY, base_url=config.BASE_URL)
         else:
-            clients[provider] = AsyncOpenAI(base_url=config.BASE_URL, api_key=config.API_KEY)
+            if not config.OPENAI_API_KEY:
+                raise RuntimeError(f"Model {model!r} needs OpenAI_API_token in .env")
+            clients[provider] = AsyncOpenAI(api_key=config.OPENAI_API_KEY)
     return clients[provider]
 
 
-async def chat(messages, model=None) -> str:
-    """Send chat messages to the LLM and return the reply text.
-    model: a model name from MODELS, such as "qwen3:4b" or "gpt-5.5";
-    None uses DEFAULT_MODEL. OpenAI models go to OpenAI, the rest to BASE_URL."""
-    model = model or DEFAULT_MODEL
-    response = await get_client(model).chat.completions.create(model=model,
-                                                               messages=messages)
-    return response.choices[0].message.content
+async def _call(role, messages, model, **kwargs) -> str:
+    client = client_picker(model)
+    try:
+        response = await client.chat.completions.create(
+            model=model, messages=messages, **kwargs
+        )
+    except (RateLimitError, APITimeoutError) as e:
+        logger.warning("%s LLM temporarily unavailable (%s): %s", role, model, e)
+        raise
+    except APIError as e:
+        logger.error("%s LLM call failed (%s): %s", role, model, e)
+        raise
+
+    content = response.choices[0].message.content
+    if not content:
+        raise ValueError(f"{role} LLM returned an empty response ({model})")
+    return content
 
 
-def chat_sync(messages, model=None) -> str:
-    """Synchronous version of chat(), for code that isn't async."""
-    response = _sync_client.chat.completions.create(model=model or DEFAULT_MODEL,
-                                                    messages=messages)
-    return response.choices[0].message.content
+async def planner_llm(messages, model=None, **kwargs) -> str:
+    model = model or config.PLANNER_MODEL["eco"]
+    return await _call("Planner", messages, model, **kwargs)
 
+
+async def responder_llm(messages, model=None, **kwargs) -> str:
+    model = model or config.MAIN_MODEL  # same default as llm.chat
+    return await _call("Responder", messages, model, **kwargs)
+
+
+def planner_llm_sync(messages, model=None, **kwargs) -> str:
+    """Sync planner call (a sync client isn't tied to an event loop, so one is fine)."""
+    global _sync_client
+    if _sync_client is None:
+        if not config.OPENAI_API_KEY:
+            raise RuntimeError("planner_llm_sync needs OpenAI_API_token in .env")
+        _sync_client = OpenAI(api_key=config.OPENAI_API_KEY)
+    model = model or config.PLANNER_MODEL["eco"]
+    response = _sync_client.chat.completions.create(model=model, messages=messages, **kwargs)
+    content = response.choices[0].message.content
+    if not content:
+        raise ValueError(f"Planner LLM returned an empty response ({model})")
+    return content
 
 def embed(texts) -> list[list[float]]:
     """Embed one string or a list of strings. Always returns a list of vectors,
@@ -88,7 +105,7 @@ def embed(texts) -> list[list[float]]:
         texts = [texts]
     vectors = []
     for i in range(0, len(texts), 100):  # stay well under the per-request input limit
-        response = _sync_client.embeddings.create(model=EMBEDDING_MODEL,
+        response = _sync_client_embb.embeddings.create(model=EMBEDDING_MODEL,
                                                   input=texts[i : i + 100])
         vectors.extend(d.embedding for d in response.data)
     return vectors
