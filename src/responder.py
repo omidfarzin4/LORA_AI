@@ -8,10 +8,11 @@ from Memory.Chat_Memory import string_from_msg
 async def respond(state) -> str:
     """Write the final answer from the question, the retrieved sources and the tool results."""
     user_prompt = f"""
-User Question:
+User Question (asked by {state.get("username") or "the user"}):
 {state["user_prompt"]}
 ===============
-Sources (search results from the user's Notion and past conversations in Memory):
+Sources (search results from the user's Notion, the users' PDF files in Local_files
+and past conversations in Memory):
 {format_sources(state["memory"])}
 ===============
 Tool results gathered so far:
@@ -24,7 +25,8 @@ Answer the user's question:
 1. Base your answer on the sources and tool results above. First decide which sources
    actually relate to the question; ignore the rest, since search always returns something.
 2. When you use a source, cite it: say whether it came from Notion (give the page title
-   and its url) or from Memory (give the date of that conversation).
+   and its url), from Local_files (give the file name, page and the user who owns it)
+   or from Memory (give the date of that conversation).
 3. The current date/time and other live values may ONLY come from the tool results.
    Never take them from the sources: any time or date in Memory is from an old conversation.
    If no tool result has the live value, say you could not get it.

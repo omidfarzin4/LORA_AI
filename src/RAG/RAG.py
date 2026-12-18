@@ -66,6 +66,26 @@ def RAG_from_Notion(request,top_k = 3):
     meta = conversation_results["metadatas"]
     return doc, meta
 
+def RAG_from_Local_files(request,top_k = 3):
+    """ This function retreives relevant chunks of the users' PDF files from Local_files !"""
+    Database = chromadb.PersistentClient(path = config.Local_files_DB["path"])
+    collection = Database.get_or_create_collection(config.Local_files_DB["name"],
+                                                   metadata={"hnsw:space": "cosine"})
+    print("--- Connected to Local_files ---")
+    if collection.count() == 0:
+         return [[]], [[]]
+
+    embedded_req = embed(request)
+
+    results = collection.query(query_embeddings=embedded_req,
+                               n_results=min(top_k, collection.count()),
+                               include=["documents", "metadatas", "distances"]
+                               )
+
+    doc = results["documents"]
+    meta = results["metadatas"]
+    return doc, meta
+
 
 # txt = "I want to get a Visa from IND"
 # doc, _ = RAG_from_Notion(txt,top_k=2)

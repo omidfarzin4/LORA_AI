@@ -4,6 +4,7 @@ class AgentState(TypedDict):
     history:list
     memory:list
     model: Any      # LLM name, or None for the default
+    username: Any   # signed-in user, or None
     observation: list
     user_prompt: str
     max_attempts: int

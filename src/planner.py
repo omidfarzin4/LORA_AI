@@ -31,7 +31,7 @@ Result : {o["result"]}
 
 
 # Metadata keys that are noise for the LLM.
-_HIDDEN_META = {"page_id", "timestamp"}
+_HIDDEN_META = {"page_id", "timestamp", "modified", "path"}
 _MAX_DOC_CHARS = 1500
 
 
@@ -137,6 +137,55 @@ def _parse_plan(raw: str) -> dict:
 #     return plan
 
 
+SOURCES = {
+    "Notion": "the user's start-up Notion workspace: company pages, meetings, "
+              "stakeholders, plans, tasks and notes.",
+    "Local_files": "a shared database of PDF files (papers, reports, manuals, "
+                   "contracts and other documents) that the users keep on their computers.",
+}
+
+
+async def choose_sources(user_request, allowed, history=None):
+    """Decide which knowledge bases to search for this request.
+
+    allowed: the source names the agent may pick from (keys of SOURCES).
+    Returns a sub-list of allowed. If the LLM fails, every allowed source is searched.
+    """
+    if not allowed:
+        return []
+    system_prompt = """
+You decide which knowledge bases to search to answer the user's question.
+Choose every source that could help. Choose none for small talk, general knowledge,
+or live data such as the current date or time.
+Do not explain. Respond with JSON only, in this form:
+{"tool": "SEARCH", "sources": ["<source name>", ...]}
+"""
+    user_prompt = f"""
+User Question:
+{user_request}
+===============
+Available sources:
+{"".join(f"- {name} : {SOURCES[name]}" + chr(10) for name in allowed)}
+===============
+Current session chat history:
+{string_from_msg(history or [])}
+"""
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+    try:
+        plan = _parse_plan(await planner_llm(messages=messages))
+    except Exception as e:
+        print(f"Source router failed, searching all sources: {e!r}")
+        return list(allowed)
+    if "sources" not in plan:
+        return list(allowed)
+    chosen = [s for s in plan["sources"] if s in allowed]
+    print(f"Source router chose: {chosen}")
+    return chosen
+
+
 async def planner(state, client):
     tools = await discover_tools(client)
     tool_names = {tool.name for tool in tools}
@@ -154,7 +203,8 @@ Rules:
 4. Never repeat a tool call that already succeeded with the same arguments.
 5. If a tool needs arguments you don't have (from the question or the sources), do not invent them.
    Choose FINISH instead.
-6. Check the Available sources first (the user's Notion pages and past conversations from Memory, and current session history).
+6. Check the Available sources first (the user's Notion pages, the users' PDF files from Local_files,
+   past conversations from Memory, and current session history).
    They are search results and may be irrelevant: use only the ones that relate to the question.
    - If the relevant sources already answer a part of the question that is not live data
      (see rule 3), do not call a tool for that part.

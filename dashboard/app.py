@@ -16,9 +16,48 @@ import llm
 from agent import agent
 from Memory.Chat_Memory import create_chat_session_emb
 from Memory.MemoryDB import Add_to_Memorydb
+from Users.users import get_user, add_user
+from Local_files import ingest as local_files
 
 
 st.set_page_config(page_title="Lora AI", page_icon="💬")
+
+
+# ---------- Sign in / sign up ----------
+def sign_in(username, root_dir):
+    """Sync the user's PDF files into Local_files, then open the chat."""
+    with st.status(f"Reading the PDF files in {root_dir}...", expanded=True) as status:
+        local_files.main(username, progress=st.write)
+        status.update(label="Your files are ready.", state="complete")
+    st.session_state.username = username
+    st.rerun()
+
+
+if "username" not in st.session_state:
+    st.title("LoraAI")
+    st.subheader("Sign in")
+    username = st.text_input("Username").strip()
+
+    if username:
+        user = get_user(username)
+        if user:
+            st.info(f"Welcome back, {username}. Your files: {user['root_dir']}")
+            if st.button("Sign in", type="primary"):
+                sign_in(username, user["root_dir"])
+        else:
+            st.info("New user: choose the local folder where you keep your PDF files.")
+            root_dir = st.text_input("Root directory",
+                                     placeholder="/Users/you/Documents/papers").strip()
+            if st.button("Sign up", type="primary", disabled=not root_dir):
+                try:
+                    user = add_user(username, root_dir)
+                except ValueError as e:
+                    st.error(str(e))
+                else:
+                    sign_in(username, user["root_dir"])
+    st.stop()
+
+username = st.session_state.username
 
 if "history" not in st.session_state:
     st.session_state.history = []      # [{"role": ..., "content": ...}, ...]
@@ -29,6 +68,17 @@ history = st.session_state.history
 
 # ---------- Sidebar: settings ----------
 with st.sidebar:
+    st.header(f"👤 {username}")
+    st.caption(f"Files: {get_user(username)['root_dir']}")
+    if st.button("Re-scan my files", use_container_width=True):
+        with st.spinner("Reading your PDF files..."):
+            n = local_files.main(username)
+        st.success(f"{n} files updated in Local_files.")
+    if st.button("Sign out", use_container_width=True):
+        st.session_state.clear()
+        st.rerun()
+
+    st.divider()
     st.header("Settings")
 
     if not llm.MODELS:
@@ -42,8 +92,9 @@ with st.sidebar:
                                format_func=lambda l: f"{llm.MODELS[l]} ({l})")
 
     use_notion = st.toggle("Use Notion database", value=True,
-                           help="Search your Notion pages for sources. "
-                                "Chat Memory is always searched.")
+                           help="Let Lora search your Notion pages for sources. "
+                                "Lora decides itself when to search Notion or "
+                                "Local_files. Chat Memory is always searched.")
 
     st.divider()
     unsaved = len(history) - st.session_state.saved_upto
@@ -63,8 +114,8 @@ with st.sidebar:
 
 # ---------- Chat ----------
 st.title("LoraAI")
-st.caption(f"Model: {llm.MODELS[model_label]} · "
-           f"Notion: {'on' if use_notion else 'off'}")
+st.caption(f"User: {username} · Model: {llm.MODELS[model_label]} · "
+           f"Notion: {'on' if use_notion else 'off'} · Local_files: on")
 
 for msg in history:
     with st.chat_message(msg["role"]):
@@ -80,7 +131,8 @@ if prompt := st.chat_input("Ask Lora..."):
                 exchange = asyncio.run(agent(user_request=prompt,
                              model=llm.MODELS[model_label],
                              use_notion=use_notion,
-                             history=list(history)))
+                             history=list(history),
+                             username=username))
         except Exception as e:
             st.error(f"The agent failed: {e}")
         else:
