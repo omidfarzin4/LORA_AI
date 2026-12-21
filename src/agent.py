@@ -8,10 +8,12 @@ from planner import choose_sources
 import asyncio
 
 
-async def agent(user_request, model=None, use_notion=True,history = None, username=None ):
+async def agent(user_request, model=None, use_notion=True,history = None, username=None,
+                image_path=None):
     """model: LLM name from llm.MODELS (None = default).
     use_notion: allow the agent to search the Notion database for sources.
     username: the signed-in user (None from the command line).
+    image_path: a picture the user uploaded, for the image analysis tool.
     The agent decides itself whether to search Notion and/or Local_files."""
 
     # user_request = input(
@@ -53,6 +55,8 @@ async def agent(user_request, model=None, use_notion=True,history = None, userna
                  "model":model,
                  "history":history or [],
                  "username":username,
+                 "image_path":image_path,
+                 "images":[],
                  "user_prompt": user_request,
                  "max_attempts": 3,
                  "action_list": [],
@@ -65,7 +69,8 @@ async def agent(user_request, model=None, use_notion=True,history = None, userna
         return [{"role":"user",
                 "content":user_request},
                 {"role":"assistant",
-                 "content":result["final_answer"]}]
+                 "content":result["final_answer"],
+                 "images":result["images"]}]
     finally:
         await disconnect(client)
         print("Disconnected from MCP server!!")

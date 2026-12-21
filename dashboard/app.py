@@ -4,7 +4,9 @@ Run from the project root:
     uv run streamlit run dashboard/app.py
 """
 import asyncio
+import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 # The agent code lives in src/ and uses flat imports (e.g. `from graph import ...`).
@@ -12,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import streamlit as st
 
+import config
 import llm
 from agent import agent
 from Memory.Chat_Memory import create_chat_session_emb
@@ -21,6 +24,23 @@ from Local_files import ingest as local_files
 
 
 st.set_page_config(page_title="Lora AI", page_icon="💬")
+
+
+def save_upload(username, file) -> str:
+    """Save an uploaded picture unchanged in uploads/<username>/ and return its path."""
+    folder = config.UPLOADS_DIR / re.sub(r"[^\w-]", "_", username)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = re.sub(r"[^\w.-]", "_", Path(file.name).name)
+    path = folder / f"{datetime.now():%Y%m%d-%H%M%S}_{name}"
+    path.write_bytes(file.getvalue())
+    return str(path)
+
+
+def show_message(msg):
+    st.markdown(msg["content"])
+    for path in msg.get("images", []):
+        if Path(path).exists():
+            st.image(path)
 
 
 # ---------- Sign in / sign up ----------
@@ -62,6 +82,8 @@ username = st.session_state.username
 if "history" not in st.session_state:
     st.session_state.history = []      # [{"role": ..., "content": ...}, ...]
     st.session_state.saved_upto = 0    # messages already saved to Memory
+if "image_path" not in st.session_state:
+    st.session_state.image_path = None  # last uploaded picture, kept for follow-up questions
 
 history = st.session_state.history
 
@@ -109,6 +131,7 @@ with st.sidebar:
     if st.button("Clear chat", use_container_width=True):
         st.session_state.history = []
         st.session_state.saved_upto = 0
+        st.session_state.image_path = None
         st.rerun()
 
 
@@ -119,11 +142,18 @@ st.caption(f"User: {username} · Model: {llm.MODELS[model_label]} · "
 
 for msg in history:
     with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
+        show_message(msg)
 
-if prompt := st.chat_input("Ask Lora..."):
+if message := st.chat_input("Ask Lora, or attach a waveguide picture...",
+                            accept_file=True, file_type=["png", "jpg", "jpeg"]):
+    prompt = message.text.strip() or "Analyze the intensity and the defects of this picture."
+    uploaded = []
+    if message.files:
+        st.session_state.image_path = save_upload(username, message.files[0])
+        uploaded = [st.session_state.image_path]
+
     with st.chat_message("user"):
-        st.markdown(prompt)
+        show_message({"content": prompt, "images": uploaded})
 
     with st.chat_message("assistant"):
         try:
@@ -132,9 +162,11 @@ if prompt := st.chat_input("Ask Lora..."):
                              model=llm.MODELS[model_label],
                              use_notion=use_notion,
                              history=list(history),
-                             username=username))
+                             username=username,
+                             image_path=st.session_state.image_path))
         except Exception as e:
             st.error(f"The agent failed: {e}")
         else:
-            st.markdown(exchange[1]["content"])
+            exchange[0]["images"] = uploaded
+            show_message(exchange[1])
             history.extend(exchange)

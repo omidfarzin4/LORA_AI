@@ -40,6 +40,9 @@ Local_files_DB = {"path":str(PROJECT_ROOT / os.getenv("LOCAL_FILES_DB_PATH", "./
 # Signed-up users: {username: {"root_dir": ..., "created": ...}}
 USERS_FILE = PROJECT_ROOT / "users.json"
 
+# Pictures uploaded from the dashboard, and the annotated pictures the image tool makes.
+UPLOADS_DIR = PROJECT_ROOT / "uploads"
+
 TOP_K = 5
 
 SYSTEM_PROMPT = f"""

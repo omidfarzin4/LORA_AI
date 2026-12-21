@@ -11,10 +11,17 @@ def _result_to_text(result) -> str:
     return "\n".join(c.text for c in result.content if hasattr(c, "text"))
 
 
+def _result_images(result) -> list:
+    """Paths of the pictures a tool made, if any."""
+    data = result.structured_content or {}
+    return list(data.get("annotated_images") or [])
+
+
 async def execute_action(Client, state):
+    """Run the planned tool. Returns (result text, paths of the pictures it made)."""
     action = state["next_action"]
     if action.get("tool") == "FINISH":
-        return "FINISH (no tool needed)"
+        return "FINISH (no tool needed)", []
     try:
         res = await execute_tool(
             client=Client,
@@ -22,9 +29,9 @@ async def execute_action(Client, state):
             arguments=action.get("arguments") or {},
         )
         print(f"Action log:\n TOOL : {action["tool"]} \t result: : {res}")
-        return _result_to_text(res)
+        return _result_to_text(res), _result_images(res)
     except Exception as e:
         # Return the error as the observation so the planner can see it and react
         # (e.g. retry with different arguments or FINISH), instead of a silent None.
         print(f"There was an error: {e!r}")
-        return f"Tool error: {e}"
+        return f"Tool error: {e}", []

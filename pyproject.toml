@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "albumentations>=2.0.8",
     "azure-identity>=1.27.1",
     "chromadb>=1.5.9",
     "fastmcp>=4.2.2",
@@ -13,12 +14,15 @@ dependencies = [
     "msal>=1.39.0",
     "msgraph-sdk>=1.67.0",
     "notion-client>=3.1.0",
+    "numpy>=2.5.5",
     "openai>=3.52.0",
+    "pillow>=13.0.0",
     "pymupdf>=2.2",
     "pytest>=9.2.0",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
     "streamlit>=1.67.0",
+    "ultralytics>=8.4.251",
 ]
 
 [project.scripts]

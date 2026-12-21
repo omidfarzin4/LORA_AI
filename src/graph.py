@@ -17,7 +17,7 @@ def create_node_planner(client):
 def create_node_tool(client):
 
     async def node_tool(state: AgentState):
-        res = await execute_action(Client=client, state=state)
+        res, images = await execute_action(Client=client, state=state)
 
         
 
@@ -26,7 +26,8 @@ def create_node_tool(client):
                                                          "result": res}]
                                 ),
                 "current_attempt": (state["current_attempt"] + 1),
-                "action_list": (state["action_list"] + [state["next_action"]])
+                "action_list": (state["action_list"] + [state["next_action"]]),
+                "images": (state["images"] + images)
                 }
     return node_tool
 

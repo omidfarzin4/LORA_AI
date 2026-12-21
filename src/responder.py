@@ -15,6 +15,9 @@ Sources (search results from the user's Notion, the users' PDF files in Local_fi
 and past conversations in Memory):
 {format_sources(state["memory"])}
 ===============
+Uploaded image:
+{state.get("image_path") or "None"}
+===============
 Tool results gathered so far:
 {format_observations(state["observation"])}
 ===============
@@ -33,6 +36,10 @@ Answer the user's question:
 4. If no source or tool result covers the question, say so briefly, then answer from
    your own knowledge.
 5. If a needed tool failed or was never run, say what you could not find out.
+6. For an image analysis, give the main findings: the yield, the waveguides that failed or
+   were not inspected, and any waveguide whose intensity stands out. Copy the numbers exactly.
+   The annotated pictures are shown to the user below your answer: don't give their paths.
+   If the user asks for an image analysis but there is no uploaded image, ask them to attach it.
 """
     messages = [
         {"role": "system", "content": config.SYSTEM_PROMPT},

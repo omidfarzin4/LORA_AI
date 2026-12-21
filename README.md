@@ -16,7 +16,7 @@ For each message:
    - `memorydb/`: past conversations you saved from the dashboard.
 2. **Connect to MCP servers** (`src/mcp_client.py`):
    - `locals`: `src/server.py`, a local FastMCP server with
-     `current_time` and `calculate_salary`.
+     `current_time`, `calculate_salary` and `analyze_waveguide_image`.
    - `notion`: Notion's hosted MCP server (`https://mcp.notion.com/mcp`),
      with an OAuth login.
 
@@ -121,6 +121,26 @@ The first time it connects, a browser window opens so you can log in to
 Notion's MCP server. The login is saved encrypted in `.mcp_tokens/`, so after
 that you aren't asked again. To log in again, delete that folder.
 
+### Analyze a waveguide picture
+
+Attach a PNG or JPG (Lumina reflective channel, 8-bit) with the attach button in the chat
+box and ask for example "check the defects" or "how uniform is the intensity?". Lora assumes
+a 3x3 grid; say so if it is different ("this is a 4x3 grid"). The picture stays available for
+follow-up questions until you attach another one or clear the chat.
+
+The answer shows the detected components (intensity) and the defect map. Critical zones are
+orange and blue, critical defects red, other defects white. A waveguide passes when it has no
+defect in a critical zone; one that could not be fully inspected counts against the yield.
+Pictures are saved in `uploads/` (git-ignored).
+
+The analysis is adapted from
+[DigitalTechnologyGraduation](https://github.com/omidfarzin4/DigitalTechnologyGraduation).
+To run it without the chat:
+
+```bash
+cd src && uv run python -m Vision.quality_control /path/to/image.png 3 3
+```
+
 ### Command line
 
 ```bash
@@ -145,7 +165,9 @@ src/
   server.py             local FastMCP tool server
   RAG/RAG.py            search in memorydb/ and Notiondb/
   Memory/               save chat sessions to memorydb/
+  Vision/               intensity and defect analysis of waveguide pictures
   Notion/               Notion loader, chunking, ingest, vector store
+models/                 YOLO models for the picture analysis
 Notiondb/, memorydb/    Chroma vector stores
 ```
 

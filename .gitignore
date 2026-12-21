@@ -23,5 +23,8 @@ Notiondb/
 memorydb/
 Local_filesdb/
 
+# Uploaded and annotated pictures
+uploads/
+
 # Signed-up users (username -> root directory)
 users.json

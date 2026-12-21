@@ -210,13 +210,19 @@ Rules:
      (see rule 3), do not call a tool for that part.
    - Sources may supply arguments for a tool (names, numbers, dates mentioned in them).
    - If the question is about the user's own data and no source covers it, use a tool if one fits.
-7. Do not explain. Respond with JSON only, in one of these forms:
+7. If the question is about the Uploaded image, pass its path exactly as written to the image
+   tool. If there is no uploaded image, never invent a path. If the question is not about the
+   image, ignore it.
+8. Do not explain. Respond with JSON only, in one of these forms:
 {"tool": "<tool name>", "arguments": {...}}
 {"tool": "FINISH"}
 """
     user_prompt = f"""
 User Question:
 {state["user_prompt"]}
+===============
+Uploaded image:
+{state.get("image_path") or "None"}
 ===============
 List of Available tools:
 {_make_tool_description(tools)}
