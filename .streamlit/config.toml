@@ -1,0 +1,20 @@
+[client]
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+baseRadius = "large"
+
+[theme.light]
+primaryColor = "#0f766e"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f5f4"
+textColor = "#1c2624"
+
+[theme.dark]
+primaryColor = "#2dd4bf"
+backgroundColor = "#121817"
+secondaryBackgroundColor = "#1c2523"
+textColor = "#e6edeb"

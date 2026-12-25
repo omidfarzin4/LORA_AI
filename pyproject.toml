@@ -1,5 +1,5 @@
 [project]
-name = "agentic-ai"
+name = "lora-ai-new"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -15,14 +15,13 @@ dependencies = [
     "notion-client>=3.1.0",
     "openai>=3.52.0",
     "pymupdf>=2.2",
-    "pytest>=9.2.0",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
     "streamlit>=1.67.0",
 ]
 
 [project.scripts]
-agentic-ai = "agentic_ai:main"
+lora-ai-new = "lora_ai_new:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
