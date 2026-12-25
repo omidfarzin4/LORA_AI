@@ -1,6 +1,7 @@
 import os
 import config
 import chromadb
+from chromadb.errors import NotFoundError
 from llm import embed
 
 Database = chromadb.PersistentClient(path = config.Memory_DB["path"])
@@ -28,9 +29,11 @@ def RAG_from_Memory(request,top_k = 3):
     Database = chromadb.PersistentClient(path = config.Memory_DB["path"])
     try:
          collection = Database.get_collection(config.Memory_DB["name"])
-         print("--- Connected to MemoryDB ---")
-    except Exception as e:
-         print(f"Error: {e}")
+    except NotFoundError:
+         # Nothing has been stored yet (e.g. a fresh install): no sources, not an error.
+         print("--- Memory_DB is empty ---")
+         return [[]], [[]]
+    print("--- Connected to Memory_DB ---")
          
 
 
@@ -50,10 +53,12 @@ def RAG_from_Notion(request,top_k = 3):
     """ This function retreives relevant conversations from MemoryDB !"""
     Database = chromadb.PersistentClient(path = config.Notion_DB["path"])
     try:
-          collection = Database.get_collection(config.Notion_DB["name"])
-          print("--- Connected to MemoryDB ---")
-    except Exception as e:
-          print(f"Error: {e}")
+         collection = Database.get_collection(config.Notion_DB["name"])
+    except NotFoundError:
+         # Nothing has been stored yet (e.g. a fresh install): no sources, not an error.
+         print("--- Notion_DB is empty ---")
+         return [[]], [[]]
+    print("--- Connected to Notion_DB ---")
 
     embedded_req = embed(request)
 
