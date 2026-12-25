@@ -145,7 +145,7 @@ for msg in history:
         show_message(msg)
 
 if message := st.chat_input("Ask Lora, or attach a waveguide picture...",
-                            accept_file=True, file_type=["png", "jpg", "jpeg"]):
+                            accept_file=True, file_type=["png", "jpg", "jpeg","pdf"]):
     prompt = message.text.strip() or "Analyze the intensity and the defects of this picture."
     uploaded = []
     if message.files:
