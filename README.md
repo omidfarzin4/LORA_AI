@@ -1,84 +1,94 @@
-# Agentic AI
+# Lora AI
 
-A personal assistant that answers questions using your Notion pages, your past
-conversations, and MCP tools. It plans its steps with LangGraph, can run on
-local models (through an OpenAI-compatible server such as Ollama) or on OpenAI,
-and has a Streamlit chat dashboard.
+Lora is a personal assistant with a Streamlit chat interface. A manager sends each
+message to one of three specialized agents, or answers it directly. The agents
+plan their steps with [LangGraph](https://langchain-ai.github.io/langgraph/) and
+act through [MCP](https://modelcontextprotocol.io) tools.
+
+| Agent | What it does | Tools |
+|---|---|---|
+| **Notion** | Reads and writes in your Notion workspace | Notion's hosted MCP server |
+| **Research** | Searches saved chats and local files; tells the time; calculates salary | `search`, `current_time`, `calculate_salary` |
+| **Quality control** (`Morphotonics` in the code) | Measures intensity, defects and yield in waveguide images | `analyze_waveguide_image` |
+| **General chat** | Answers general questions without an agent | None |
+
+> **Status:** quality control needs [extra setup](#quality-control-setup), and
+> some parts are unfinished. See [Known limitations](#known-limitations).
 
 ## How it works
 
-For each message:
-
-1. **Retrieve sources.** The question is embedded and searched in two Chroma
-   vector stores:
-   - `Notiondb/`: your Notion pages, synced by `Notion/ingest.py`. This can be
-     turned off from the dashboard.
-   - `memorydb/`: past conversations you saved from the dashboard.
-2. **Connect to MCP servers** (`src/mcp_client.py`):
-   - `locals`: `src/server.py`, a local FastMCP server with
-     `current_time` and `calculate_salary`.
-   - `notion`: Notion's hosted MCP server (`https://mcp.notion.com/mcp`),
-     with an OAuth login.
-
-   Because there are two servers, tool names have the server name in front,
-   for example `locals_current_time`.
-3. **Plan → act loop** (`src/graph.py`):
-   - The **planner** picks one tool, or `FINISH`, and replies in JSON.
-   - The **executor** runs that tool through MCP.
-   - This repeats until the planner says `FINISH` or there have been
-     `max_attempts` (3) tool calls.
-4. **Respond.** The responder writes the answer from the sources and the tool
-   results, and says where each fact came from (the Notion page, or the date of
-   the saved conversation).
-
+```mermaid
+flowchart TD
+    U[Your message] --> M{Manager}
+    M -->|no agent needed| G[General chat]
+    M --> A[Notion, Research or Quality control agent]
+    A --> P[Planner]
+    P -->|picks a tool| T[Executor runs it through MCP]
+    T -->|fewer than 3 tool calls| P
+    P -->|FINISH| R[Responder]
+    T -->|3 tool calls made| R
+    G --> O[Answer]
+    R --> O
 ```
-START → planner ──FINISH──→ responder → END
-          ↑   └──tool──→ executor ──(attempts left)──┘
-          └──────────────────────┘     (else → responder)
-```
+
+1. The **manager** picks an agent with the local `MODEL_light` model. You can also
+   choose the agent yourself in the sidebar. An uploaded image goes to quality
+   control unless you chose another agent.
+2. The **planner** picks one tool at a time, or `FINISH`, and replies in JSON.
+3. The **executor** runs the tool. Errors go back to the planner so it can react.
+4. The **responder** writes the answer from the tool results and the chat history.
+
+### Which model does what
+
+| Step | Model | Runs on |
+|---|---|---|
+| Choosing the agent | `MODEL_light` | Local server |
+| Planning | `gpt-5.5` (`PLANNER_MODEL["eco"]` in `src/config.py`) | OpenAI |
+| Agent answers | `MODEL_light`, or your choice in the sidebar | Local server or OpenAI |
+| General chat | `MODEL_heavy`, or your choice in the sidebar | Local server or OpenAI |
+| Embeddings | `EMBEDDING_MODEL` | Local server |
+
+**Privacy:** planning always uses OpenAI, even when a local model writes the
+answer. When an agent runs, your message, the chat history and the tool results
+(which can include Notion content and saved chats) are sent to OpenAI.
 
 ## Requirements
 
-- Python 3.12 and [uv](https://docs.astral.sh/uv/)
-- An OpenAI-compatible server for the local chat and embedding models, for
-  example [Ollama](https://ollama.com), with the models named in `.env`.
-  Embeddings always use this local server, even when you chat with OpenAI.
-- A Notion integration token, with your pages shared with it (for the sync).
-- Optional: an OpenAI API key, to use OpenAI models for planning and responding.
+- Python 3.12 or newer and [uv](https://docs.astral.sh/uv/)
+- An OpenAI-compatible local server, such as [Ollama](https://ollama.com), with
+  two chat models and an embedding model
+- An OpenAI API key, which all three agents need for planning
+- A Notion account, for the Notion agent
 
-## Setup
+## Installation
 
 ```bash
+git clone -b lora-ai-new https://github.com/omidfarzin4/LORA_AI.git
+cd LORA_AI
 uv sync
 ```
 
-Create `src/.env`:
+Create `src/.env`. The model names here are examples; use the ones on your server.
 
 ```ini
-# Local OpenAI-compatible server (e.g. Ollama)
+# Local OpenAI-compatible server
 BASE_URL=http://localhost:11434/v1
 API_KEY=ollama
-MODEL_light=qwen3:1.7b        # default model
+MODEL_light=qwen3:1.7b
 MODEL_heavy=qwen3:4b
 EMBEDDING_MODEL=nomic-embed-text
 
-# OpenAI (optional; planner and responder only, never embeddings)
-OpenAI_API_token=sk-...
-# MODEL_openai=gpt-5.5        # defaults shown
-# MODEL_openai_mini=gpt-5.4-mini
+# OpenAI
+OpenAI_API_token=your-openai-key
 
-# Notion sync (RAG)
-Notion_API_token=secret_...
-Notion_page_ID=...            # root page / data source to sync from
-
-# Vector stores (paths relative to the project root)
+# Vector stores (paths are relative to the project folder)
 MEMORY_DB_PATH=./memorydb
-MEMORY_TABLE_NAME=...
+MEMORY_TABLE_NAME=memory
 Notion_DB_PATH=./Notiondb
-Notion_TABLE_NAME=...
+Notion_TABLE_NAME=notion
 
-# Encrypts the saved Notion MCP login in .mcp_tokens/
-MCP_TOKEN_KEY=...
+# Encrypts the saved Notion login
+MCP_TOKEN_KEY=your-generated-key
 ```
 
 Generate `MCP_TOKEN_KEY` with:
@@ -87,74 +97,131 @@ Generate `MCP_TOKEN_KEY` with:
 uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-`src/.env` and `.mcp_tokens/` are git-ignored. Keep them private.
+The app doesn't start without `API_KEY`, `MCP_TOKEN_KEY`, `MEMORY_DB_PATH` and
+`Notion_DB_PATH`, even if you don't use Notion.
+
+Optional settings:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MODEL_openai` | `gpt-5.5` | The `openai` choice in the sidebar |
+| `MODEL_openai_mini` | `gpt-5.4-mini` | The `openai-mini` choice in the sidebar |
+| `LOCAL_FILES_DB_PATH` | `./Local_filesdb` | Vector store for local files |
+
+Git ignores `src/.env`, the saved Notion login (`.mcp_tokens/`) and the
+`memorydb/` and `Notiondb/` stores. Keep them private.
 
 ## Usage
 
-### Sync Notion pages into the vector store
-
-Run from `src/`. Only new or edited pages are embedded again:
+Start your local model server, then run this from the project folder:
 
 ```bash
-cd src && uv run python -m Notion.ingest
-```
-
-To wipe the store and rebuild it:
-
-```bash
-cd src && uv run python -m Notion.ingest --full
-```
-
-### Run the dashboard
-
-```bash
-uv run streamlit run dashboard/app.py
+uv run streamlit run src/app.py
 ```
 
 In the sidebar you can:
-- choose the LLM (local `light` / `heavy`, or `openai` / `openai-mini` when an
-  OpenAI key is set);
-- turn the Notion search on or off;
-- save the chat to Memory, or clear it.
 
-The first time it connects, a browser window opens so you can log in to
-Notion's MCP server. The login is saved encrypted in `.mcp_tokens/`, so after
-that you aren't asked again. To log in again, delete that folder.
+- start a new chat;
+- save the chat to memory, so the Research agent can find it later;
+- choose an agent, or leave it on **Automatic**;
+- choose the model that writes the answers.
+
+The first time the Notion agent runs, a browser window opens so you can log in to
+Notion. The login is saved encrypted in `src/.mcp_tokens/`. Delete that folder to
+log in again.
 
 ### Command line
 
+Ask one question, without chat history:
+
 ```bash
-cd src && uv run python new_agent.py      # ask one question in the terminal
-uv run src/mcp_client.py                  # connect and list all MCP tools
+cd src && uv run python -m Manager.manager
 ```
 
-## Project layout
+List the tools of the Research or quality control agent:
+
+```bash
+cd src && uv run python -m Agent.Research.mcp_client
+cd src && uv run python -m Agent.QualityControl.mcp_client
+```
+
+## Quality control setup
+
+Image upload stays hidden in the app until all three steps are done:
+
+1. Install the image analysis packages:
+
+   ```bash
+   uv add ultralytics albumentations
+   ```
+
+2. Put the trained YOLO models in a `models/` folder in the project folder:
+   `Waveguide.pt`, `Incoupler.pt`, `Expander.pt`, `Outcoupler.pt` and `Defect.pt`.
+   They aren't included in this branch.
+
+3. Add this line to `src/config.py`, below `PROJECT_ROOT`:
+
+   ```python
+   UPLOADS_DIR = PROJECT_ROOT / "uploads"
+   ```
+
+The agent expects an 8-bit Lumina reflective-channel image of a waveguide
+substrate, laid out in a 3 × 3 grid unless you say otherwise. It reports:
+
+- **Intensity:** brightness (0–255) of each incoupler, expander and outcoupler.
+- **Defects:** the number and size of defects per waveguide, and how many are in a
+  critical zone.
+- **Yield:** the share of waveguides that were fully inspected and have no defect
+  in a critical zone.
+
+Annotated images are saved in `uploads/annotated/`.
+
+## Project structure
 
 ```
-dashboard/app.py        Streamlit chat UI
 src/
-  config.py             loads src/.env; paths, model names, system prompt
-  llm.py                all LLM calls: chat (local or OpenAI), embeddings
-  new_agent.py          one agent run: retrieve → MCP connect → graph → answer
-  graph.py              LangGraph: planner → executor loop → responder
-  planner.py            chooses the next tool (JSON)
-  executor.py           runs a tool through MCP
-  responder.py          writes the final answer with citations
-  state.py              AgentState
-  mcp_client.py         MCP servers, Notion OAuth with saved login
-  server.py             local FastMCP tool server
-  RAG/RAG.py            search in memorydb/ and Notiondb/
-  Memory/               save chat sessions to memorydb/
-  Notion/               Notion loader, chunking, ingest, vector store
-Notiondb/, memorydb/    Chroma vector stores
+├── app.py               Streamlit chat interface
+├── chat_backend.py      Connects the interface to the agents
+├── config.py            Settings, loaded from src/.env
+├── llm.py               Chat and embedding calls (local server and OpenAI)
+├── Manager/manager.py   Chooses the agent
+├── Agent/
+│   ├── state.py         State shared by the graph's steps
+│   ├── responder.py     Writes the final answer (all agents)
+│   ├── Notion/          Notion agent
+│   ├── Research/        Research agent and its MCP server
+│   └── QualityControl/  Quality control agent, MCP server and image analysis
+├── Memory/              Saves chats to the vector store
+├── Context/RAG.py       Vector store search helpers (imported, but not called yet)
+└── MCP/                 Earlier shared MCP client and server (not used by the agents)
 ```
 
-## Adding things
+Each agent folder has the same parts: `agent.py` (entry point), `graph.py`
+(LangGraph flow), `planner.py`, `executor.py` and `mcp_client.py`.
 
-- **A tool:** add an `@mcp.tool()` function to `src/server.py`. The planner
-  sees it automatically as `locals_<name>`. Its docstring is what the planner
-  reads, so describe when to use it.
-- **A chat model:** add it to `LOCAL_MODELS` or `OPENAI_MODELS` in `src/llm.py`.
-- **The embedding model** can't be changed on its own: the stored vectors were
-  made with it. If you change `EMBEDDING_MODEL`, rebuild `Notiondb/` with
-  `--full` and expect existing Memory entries to stop matching.
+## Extending Lora
+
+**Add a tool:** add a function with `@mcp.tool()` to the agent's `server.py`. The
+planner finds it automatically and reads its docstring, so describe when to use it.
+
+**Add an agent:**
+
+1. Copy an existing agent folder in `src/Agent/` and update its imports and
+   `LOCAL_SERVER_PATH`.
+2. Describe it in `agent_desc` and add a branch for it in `src/Manager/manager.py`.
+3. Add it to `AGENTS` in `src/chat_backend.py`, and to `AGENT_LABELS` and
+   `AGENT_ICONS` in `src/app.py`.
+
+**Change the embedding model:** existing vectors only work with the model that
+made them, so start with a new `memorydb/` after changing `EMBEDDING_MODEL`.
+
+## Known limitations
+
+- **Local files can't be added yet.** The Research agent can search
+  `Local_filesdb/`, but this branch has no script that fills it.
+- **`src/Chatbot.py` doesn't run.** It imports `Agent.agent`, which no longer
+  exists. Use the Streamlit app instead.
+- **The Notion agent can't be started on its own**, because its MCP client looks
+  for `.env` in the wrong folder. It loads normally through the app and the manager.
+- **`Notiondb/` isn't used.** The Notion agent works through Notion's MCP server.
+- **There are no automated tests** on this branch.
