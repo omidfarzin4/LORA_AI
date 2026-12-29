@@ -1,6 +1,7 @@
 from dotenv import load_dotenv
 from pathlib import Path
 import os
+import tempfile
 
 
 load_dotenv()
@@ -8,6 +9,10 @@ load_dotenv()
 # Project root (the folder containing src/). Relative DB paths in .env are
 # resolved against it, so the same database is used whatever folder you run from.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# Uploaded files and annotated images. This is the system's temporary folder: the
+# operating system deletes old files itself.
+UPLOADS_DIR = Path(tempfile.gettempdir()) / "lora_uploads"
 
 
 def _db_path(env_name):
@@ -39,9 +44,6 @@ Local_files_DB = {"path":str(PROJECT_ROOT / os.getenv("LOCAL_FILES_DB_PATH", "./
 
 # Signed-up users: {username: {"root_dir": ..., "created": ...}}
 USERS_FILE = PROJECT_ROOT / "users.json"
-
-# Pictures uploaded from the dashboard, and the annotated pictures the image tool makes.
-UPLOADS_DIR = PROJECT_ROOT / "uploads"
 
 TOP_K = 5
 

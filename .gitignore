@@ -18,13 +18,13 @@ Draft
 # Saved MCP logins (encrypted OAuth tokens)
 .mcp_tokens/
 
-# Vector stores (your Notion pages, saved chats and PDF files); rebuild with Notion.ingest / Local_files.ingest
+# Vector stores (your Notion pages, saved chats and PDF files)
 Notiondb/
 memorydb/
 Local_filesdb/
 
-# Uploaded and annotated pictures
-uploads/
-
 # Signed-up users (username -> root directory)
 users.json
+
+# Uploaded and annotated pictures
+uploads/

@@ -109,3 +109,6 @@ def embed(texts) -> list[list[float]]:
                                                   input=texts[i : i + 100])
         vectors.extend(d.embedding for d in response.data)
     return vectors
+
+# def manager_llm(messages):
+    

@@ -13,13 +13,28 @@ import pymupdf
 
 import config
 from llm import embed
-from Notion.notion_loader import chunk_text
 from Users.users import get_user
 
 _chroma = chromadb.PersistentClient(path=config.Local_files_DB["path"])
 collection = _chroma.get_or_create_collection(
     config.Local_files_DB["name"], metadata={"hnsw:space": "cosine"}
 )
+
+
+def chunk_text(text: str, max_chars: int = 2000, overlap: int = 200) -> list[str]:
+    """Split on line boundaries into ~max_chars chunks with a small overlap."""
+    chunks, current = [], ""
+    for line in text.splitlines():
+        while len(line) > max_chars:  # very long single line
+            chunks.append(line[:max_chars])
+            line = line[max_chars - overlap :]
+        if current and len(current) + len(line) + 1 > max_chars:
+            chunks.append(current)
+            current = current[-overlap:]
+        current = f"{current}\n{line}" if current else line
+    if current.strip():
+        chunks.append(current)
+    return chunks
 
 
 def indexed_versions(username) -> dict[str, float]:
