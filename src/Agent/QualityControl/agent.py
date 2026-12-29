@@ -61,10 +61,13 @@ async def agent(user_request, model=None, use_notion=True,history = None, userna
 
         result = await graph.ainvoke(state)
         print(f"\nLora : {result['final_answer']}")
+        # The planner may analyze the same image twice: show each picture once.
+        images = list(dict.fromkeys(path for o in result["observation"] for path in o["images"]))
         return [{"role":"user",
                 "content":user_request},
                 {"role":"assistant",
-                 "content":result["final_answer"]}]
+                 "content":result["final_answer"],
+                 "images":images}]
     finally:
         await disconnect(client)
         print("Disconnected from MCP server!!")

@@ -1,5 +1,6 @@
 import sys
 from datetime import datetime
+from typing import Literal
 import chromadb
 from fastmcp import FastMCP
 from llm import embed
@@ -46,7 +47,7 @@ def _query_collection(data_base, request, top_k):
 
 @mcp.tool()
 
-def search(request, data_base):
+def search(request: str, data_base: Literal["Memory", "Local files"]):
 
     """ This tool can search for relevant content in memory or local files database.
     Memory database is the conversation memory of the user from previous chats, and the local files

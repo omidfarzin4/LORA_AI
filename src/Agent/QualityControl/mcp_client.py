@@ -4,6 +4,7 @@
 import asyncio
 import os
 import sys
+import tempfile
 import traceback
 from pathlib import Path
 
@@ -28,6 +29,8 @@ config = {
         "locals": {
             "command": sys.executable,
             "args": [str(LOCAL_SERVER_PATH)],
+            # The server does not inherit this, and would use another temporary folder.
+            "env": {"TMPDIR": tempfile.gettempdir()},
         },
     }
 }

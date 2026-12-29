@@ -109,7 +109,7 @@ Optional settings:
 | `LOCAL_FILES_DB_PATH` | `./Local_filesdb` | Vector store for local files |
 
 Git ignores `src/.env`, the saved Notion login (`.mcp_tokens/`) and the
-`memorydb/` and `Notiondb/` stores. Keep them private.
+`memorydb/`, `Notiondb/` and `Local_filesdb/` stores, and `users.json`. Keep them private.
 
 ## Usage
 
@@ -119,12 +119,18 @@ Start your local model server, then run this from the project folder:
 uv run streamlit run src/app.py
 ```
 
+Enter a username to sign in. A new user also gives a root directory: Lora reads every
+PDF in it, including subfolders, into `Local_filesdb/`, so the Research agent can search
+them. Each sign-in reads only new and edited files. Users are stored in `users.json`,
+without passwords, and the file database is shared: every user can search all files.
+
 In the sidebar you can:
 
 - start a new chat;
 - save the chat to memory, so the Research agent can find it later;
 - choose an agent, or leave it on **Automatic**;
-- choose the model that writes the answers.
+- choose the model that writes the answers;
+- re-scan your files, or sign out.
 
 The first time the Notion agent runs, a browser window opens so you can log in to
 Notion. The login is saved encrypted in `src/.mcp_tokens/`. Delete that folder to
@@ -162,7 +168,7 @@ Image upload stays hidden in the app until all three steps are done:
 3. Add this line to `src/config.py`, below `PROJECT_ROOT`:
 
    ```python
-   UPLOADS_DIR = PROJECT_ROOT / "uploads"
+   UPLOADS_DIR = Path(tempfile.gettempdir()) / "lora_uploads"   # needs: import tempfile
    ```
 
 The agent expects an 8-bit Lumina reflective-channel image of a waveguide
@@ -174,7 +180,8 @@ substrate, laid out in a 3 × 3 grid unless you say otherwise. It reports:
 - **Yield:** the share of waveguides that were fully inspected and have no defect
   in a critical zone.
 
-Annotated images are saved in `uploads/annotated/`.
+Annotated images are saved in `lora_uploads/annotated/` in the system's temporary
+folder. The operating system deletes them after a while, so copy the ones you want to keep.
 
 ## Project structure
 
@@ -191,6 +198,8 @@ src/
 │   ├── Notion/          Notion agent
 │   ├── Research/        Research agent and its MCP server
 │   └── QualityControl/  Quality control agent, MCP server and image analysis
+├── Users/users.py       Usernames and their root directories
+├── Local_files/ingest.py  Reads a user's PDF files into the vector store
 ├── Memory/              Saves chats to the vector store
 ├── Context/RAG.py       Vector store search helpers (imported, but not called yet)
 └── MCP/                 Earlier shared MCP client and server (not used by the agents)
@@ -217,8 +226,6 @@ made them, so start with a new `memorydb/` after changing `EMBEDDING_MODEL`.
 
 ## Known limitations
 
-- **Local files can't be added yet.** The Research agent can search
-  `Local_filesdb/`, but this branch has no script that fills it.
 - **`src/Chatbot.py` doesn't run.** It imports `Agent.agent`, which no longer
   exists. Use the Streamlit app instead.
 - **The Notion agent can't be started on its own**, because its MCP client looks

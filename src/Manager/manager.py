@@ -5,6 +5,7 @@ import asyncio
 from Agent.Notion.agent import agent as Notion_agent
 from Agent.Research.agent import agent as Research_Agent
 from Agent.QualityControl.agent import agent as QC_Agent
+from Agent.Reader.agent import agent as Reader_Agent
 """
 This block recieves the user query and decides with agent has to be intrigued.
 The input is user prompt and the output. 
@@ -16,7 +17,9 @@ agent_desc = [{"name":"Notion",
               {"name":"Research",
                "skill":"This agent can retrieve data from conversation memory and local files and knows salary calculation and exact time."},
                {"name":"Morphotonics",
-                "skill":"This is specialized quality control agent for image intensity analysis, defect detection, product yield evaluation."}]
+                "skill":"This is specialized quality control agent for image intensity analysis, defect detection, product yield evaluation."},
+                {"name":"Reader",
+                 "skill":"This agent is specialized in reading, searching and querying from uploaded documents such as pdf,docs,ppt,and excel"}]
 
 def _agent_desc(agents):
     if isinstance(agents, dict):   # also accept a single agent
@@ -64,6 +67,9 @@ async def manager(user_prompt,model =os.getenv("MODEL_light")):
     elif agent_name == "Morphotonics":
          print(f"{agent_name} agent is triggered !!\n")
          response = await QC_Agent(user_request=user_prompt)
+    elif agent_name == "Reader":
+             print(f"{agent_name} agent is triggered !!\n")
+             response = await Reader_Agent(user_request=user_prompt)
 
 
     else:

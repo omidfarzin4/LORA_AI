@@ -17,13 +17,14 @@ def create_node_planner(client):
 def create_node_tool(client):
 
     async def node_tool(state: AgentState):
-        res = await execute_action(Client=client, state=state)
+        res, images = await execute_action(Client=client, state=state)
 
         
 
         return {"observation": (state["observation"] + [{"action": state["next_action"],
                                                          "step_number": state["current_attempt"],
-                                                         "result": res}]
+                                                         "result": res,
+                                                         "images": images}]
                                 ),
                 "current_attempt": (state["current_attempt"] + 1),
                 "action_list": (state["action_list"] + [state["next_action"]])

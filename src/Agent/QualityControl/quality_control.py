@@ -250,7 +250,8 @@ class QualityControl:
 
 
 def analyze(image_path, analysis="both", grid_rows=3, grid_cols=3):
-    """Run the analysis and save the annotated pictures in uploads/annotated/.
+    """Run the analysis and save the annotated pictures in the annotated/
+    folder of config.UPLOADS_DIR (the system's temporary folder).
     analysis: "intensity", "defects" or "both"."""
     path = Path(image_path).expanduser().resolve()
     if not path.is_file():
