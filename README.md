@@ -1,14 +1,15 @@
 # Lora AI
 
 Lora is a personal assistant with a Streamlit chat interface. A manager sends each
-message to one of three specialized agents, or answers it directly. The agents
+message to one of four specialized agents, or answers it directly. The agents
 plan their steps with [LangGraph](https://langchain-ai.github.io/langgraph/) and
 act through [MCP](https://modelcontextprotocol.io) tools.
 
 | Agent | What it does | Tools |
 |---|---|---|
 | **Notion** | Reads and writes in your Notion workspace | Notion's hosted MCP server |
-| **Research** | Searches saved chats and local files; tells the time; calculates salary | `search`, `current_time`, `calculate_salary` |
+| **Research** | Searches saved chats and the PDFs in your folder; tells the time; calculates salary | `search`, `current_time`, `calculate_salary` |
+| **File reader** (`Reader` in the code) | Reads, summarizes and searches a PDF, Word, PowerPoint or Excel file you attach, and calculates with Excel tables | `document_overview`, `read_document`, `search_document`, `query_table` |
 | **Quality control** (`Morphotonics` in the code) | Measures intensity, defects and yield in waveguide images | `analyze_waveguide_image` |
 | **General chat** | Answers general questions without an agent | None |
 
@@ -20,7 +21,7 @@ act through [MCP](https://modelcontextprotocol.io) tools.
 flowchart TD
     U[Your message] --> M{Manager}
     M -->|no agent needed| G[General chat]
-    M --> A[Notion, Research or Quality control agent]
+    M --> A[Notion, Research, File reader or Quality control agent]
     A --> P[Planner]
     P -->|picks a tool| T[Executor runs it through MCP]
     T -->|fewer than 3 tool calls| P
@@ -31,8 +32,8 @@ flowchart TD
 ```
 
 1. The **manager** picks an agent with the local `MODEL_light` model. You can also
-   choose the agent yourself in the sidebar. An uploaded image goes to quality
-   control unless you chose another agent.
+   choose the agent yourself in the sidebar. Otherwise an attached image goes straight
+   to quality control, and an attached document to the file reader.
 2. The **planner** picks one tool at a time, or `FINISH`, and replies in JSON.
 3. The **executor** runs the tool. Errors go back to the planner so it can react.
 4. The **responder** writes the answer from the tool results and the chat history.
@@ -49,14 +50,15 @@ flowchart TD
 
 **Privacy:** planning always uses OpenAI, even when a local model writes the
 answer. When an agent runs, your message, the chat history and the tool results
-(which can include Notion content and saved chats) are sent to OpenAI.
+(which can include Notion content, saved chats, PDF excerpts and text from attached
+documents) are sent to OpenAI.
 
 ## Requirements
 
 - Python 3.12 or newer and [uv](https://docs.astral.sh/uv/)
 - An OpenAI-compatible local server, such as [Ollama](https://ollama.com), with
   two chat models and an embedding model
-- An OpenAI API key, which all three agents need for planning
+- An OpenAI API key, which all four agents need for planning
 - A Notion account, for the Notion agent
 
 ## Installation
@@ -107,8 +109,8 @@ Optional settings:
 | `MODEL_openai_mini` | `gpt-5.4-mini` | The `openai-mini` choice in the sidebar |
 | `LOCAL_FILES_DB_PATH` | `./Local_filesdb` | Vector store for local files |
 
-Git ignores `src/.env`, the saved Notion login (`.mcp_tokens/`) and the
-`memorydb/`, `Notiondb/` and `Local_filesdb/` stores, and `users.json`. Keep them private.
+Git ignores `src/.env`, `users.json`, the saved Notion login (`.mcp_tokens/`) and the
+`memorydb/`, `Notiondb/` and `Local_filesdb/` stores. Keep them private.
 
 ## Usage
 
@@ -135,6 +137,20 @@ The first time the Notion agent runs, a browser window opens so you can log in t
 Notion. The login is saved encrypted in `src/.mcp_tokens/`. Delete that folder to
 log in again.
 
+### Attach a file
+
+Attach one file at a time in the chat box:
+
+- **Documents** (`.pdf`, `.docx`, `.pptx`, `.xlsx`): ask for a summary, a specific fact,
+  or a calculation on an Excel sheet. Each Excel sheet needs its column names in the
+  first row.
+- **Images** (`.png`, `.jpg`, `.jpeg`, `.tif`, `.tiff`, `.bmp`): see
+  [Quality control](#quality-control).
+
+You can ask follow-up questions about a file in the same chat. Attached files are saved
+in `lora_uploads/` in the system's temporary folder, not in `Local_filesdb/`, so the
+Research agent can't search them.
+
 ### Command line
 
 Ask one question, without chat history:
@@ -143,11 +159,19 @@ Ask one question, without chat history:
 cd src && uv run python -m Manager.manager
 ```
 
-List the tools of the Research or quality control agent:
+List the tools of the Research, file reader or quality control agent:
 
 ```bash
 cd src && uv run python -m Agent.Research.mcp_client
+cd src && uv run python -m Agent.Reader.mcp_client
 cd src && uv run python -m Agent.QualityControl.mcp_client
+```
+
+Update a signed-up user's PDF files, or rebuild them with `--full`:
+
+```bash
+cd src && uv run python -m Local_files.ingest <username>
+cd src && uv run python -m Local_files.ingest <username> --full
 ```
 
 ## Quality control
@@ -182,6 +206,7 @@ src/
 │   ├── responder.py     Writes the final answer (all agents)
 │   ├── Notion/          Notion agent
 │   ├── Research/        Research agent and its MCP server
+│   ├── Reader/          File reader agent and its MCP server
 │   └── QualityControl/  Quality control agent, MCP server and image analysis
 ├── Users/users.py       Usernames and their root directories
 ├── Local_files/ingest.py  Reads a user's PDF files into the vector store
@@ -207,7 +232,8 @@ planner finds it automatically and reads its docstring, so describe when to use 
    `AGENT_ICONS` in `src/app.py`.
 
 **Change the embedding model:** existing vectors only work with the model that
-made them, so start with a new `memorydb/` after changing `EMBEDDING_MODEL`.
+made them, so delete `memorydb/` and `Local_filesdb/` after changing `EMBEDDING_MODEL`, then sign in
+again to rebuild the PDF store. This also deletes your saved chats.
 
 ## Known limitations
 
@@ -216,4 +242,8 @@ made them, so start with a new `memorydb/` after changing `EMBEDDING_MODEL`.
 - **The Notion agent can't be started on its own**, because its MCP client looks
   for `.env` in the wrong folder. It loads normally through the app and the manager.
 - **`Notiondb/` isn't used.** The Notion agent works through Notion's MCP server.
+- **Scanned PDFs can't be searched** by the Research agent, because it needs a text layer.
+- **Sign-in is not access control.** There are no passwords, and saved chats and PDF files
+  are shared by all users. Only run Lora where you trust everyone who can open it.
+- **`requirement.txt` is out of date.** Install with `uv sync` instead.
 - **There are no automated tests.**
