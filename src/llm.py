@@ -7,6 +7,7 @@ import os
 from openai import OpenAI, AsyncOpenAI, APIError, APITimeoutError, RateLimitError
 
 import config
+from Usage.usage import record_model_call
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +68,8 @@ async def _call(role, messages, model, **kwargs) -> str:
     except APIError as e:
         logger.error("%s LLM call failed (%s): %s", role, model, e)
         raise
+
+    record_model_call(role, model, response.usage)
 
     content = response.choices[0].message.content
     if not content:

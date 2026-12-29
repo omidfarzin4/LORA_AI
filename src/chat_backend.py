@@ -7,6 +7,7 @@ history and the chosen model, so follow-up questions work.
 import asyncio
 import importlib.util
 import re
+import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,6 +16,7 @@ import config
 from llm import MODELS, responder_llm
 from Manager.manager import (Notion_agent, QC_Agent, Reader_Agent,
                              Research_Agent, System_prompt as ROUTER_PROMPT)
+from Usage import usage
 from Users.users import add_user, get_user     # also used by app.py
 
 AGENTS = {"Notion": Notion_agent, "Research": Research_Agent, "Morphotonics": QC_Agent,
@@ -103,8 +105,24 @@ def ask(prompt, history=(), agent=None, model=None, on_agent=None, document=None
     document: path of the last document uploaded in this chat; helps to choose the agent.
     username: the signed-in user.
     """
-    return asyncio.run(_ask(prompt, list(history), agent, model, on_agent, document,
-                            username))
+    chosen = agent
+
+    def agent_known(name):
+        nonlocal chosen
+        chosen = name
+        if on_agent:
+            on_agent(name)
+
+    usage.current_user.set(username)     # asyncio.run copies this to the agents
+    start, error = time.monotonic(), None
+    try:
+        return asyncio.run(_ask(prompt, list(history), agent, model, agent_known, document,
+                                username))
+    except BaseException as e:           # also when the user stops the answer
+        error = type(e).__name__
+        raise
+    finally:
+        usage.record_message(username, chosen, time.monotonic() - start, error)
 
 
 def sync_files(username, progress=print):

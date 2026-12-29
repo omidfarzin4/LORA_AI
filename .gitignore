@@ -26,5 +26,8 @@ Local_filesdb/
 # Signed-up users (username -> root directory)
 users.json
 
+# Usage numbers for the admin page
+usage.db*
+
 # Uploaded and annotated pictures
 uploads/

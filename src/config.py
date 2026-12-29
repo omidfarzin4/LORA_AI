@@ -39,11 +39,15 @@ Notion_DB = {"path":_db_path("Notion_DB_PATH"),
 Notion_page_ID = os.getenv("Notion_page_ID")
 
 # Shared database for every user's PDF files (one Chroma collection: "Local_files").
-Local_files_DB = {"path":str(PROJECT_ROOT / os.getenv("LOCAL_FILES_DB_PATH", "./Local_filesdb")),
+# Local_files_DB = {"path":str(PROJECT_ROOT / os.getenv("LOCAL_FILES_DB_PATH", "./Local_filesdb")),
+#                   "name":"Local_files"}
+Local_files_DB = {"path":"/Users/omidfarzin/Desktop/GitHub/Lora/LORA_AI_new/Local_filesdb",
                   "name":"Local_files"}
-
 # Signed-up users: {username: {"root_dir": ..., "created": ...}}
 USERS_FILE = PROJECT_ROOT / "users.json"
+
+# Usage numbers for the admin page (see Usage/usage.py).
+USAGE_DB = PROJECT_ROOT / "usage.db"
 
 TOP_K = 5
 

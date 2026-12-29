@@ -109,7 +109,7 @@ Optional settings:
 | `MODEL_openai_mini` | `gpt-5.4-mini` | The `openai-mini` choice in the sidebar |
 | `LOCAL_FILES_DB_PATH` | `./Local_filesdb` | Vector store for local files |
 
-Git ignores `src/.env`, `users.json`, the saved Notion login (`.mcp_tokens/`) and the
+Git ignores `src/.env`, `users.json`, `usage.db`, the saved Notion login (`.mcp_tokens/`) and the
 `memorydb/`, `Notiondb/` and `Local_filesdb/` stores. Keep them private.
 
 ## Usage
@@ -150,6 +150,20 @@ Attach one file at a time in the chat box:
 You can ask follow-up questions about a file in the same chat. Attached files are saved
 in `lora_uploads/` in the system's temporary folder, not in `Local_filesdb/`, so the
 Research agent can't search them.
+
+### Admin page
+
+See the users, the ingested files and how Lora is used:
+
+```bash
+uv run streamlit run src/admin.py --server.address localhost --server.port 8502
+```
+
+The page has no login, so it only works on the computer that runs it. It can't change
+anything. Usage is recorded in `usage.db` from the first message sent through the app;
+messages sent with `Manager.manager` are not counted, only their model calls. The log
+holds usernames, times, agents, models, token counts and error types, not the text of
+messages or answers.
 
 ### Command line
 
@@ -197,6 +211,7 @@ folder. The operating system deletes them after a while, so copy the ones you wa
 models/                  YOLO models for quality control
 src/
 ├── app.py               Streamlit chat interface
+├── admin.py             Admin page (users, files and usage)
 ├── chat_backend.py      Connects the interface to the agents
 ├── config.py            Settings, loaded from src/.env
 ├── llm.py               Chat and embedding calls (local server and OpenAI)
@@ -208,6 +223,8 @@ src/
 │   ├── Research/        Research agent and its MCP server
 │   ├── Reader/          File reader agent and its MCP server
 │   └── QualityControl/  Quality control agent, MCP server and image analysis
+├── Admin/overview.py    Collects the data for the admin page
+├── Usage/usage.py       Records messages and model calls
 ├── Users/users.py       Usernames and their root directories
 ├── Local_files/ingest.py  Reads a user's PDF files into the vector store
 ├── Memory/              Saves chats to the vector store
