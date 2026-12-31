@@ -37,6 +37,16 @@ def _insert(table, *values):
         logger.exception("The usage could not be recorded")
 
 
+def delete_user(username):
+    """Delete everything recorded about this user."""
+    if not config.USAGE_DB.exists():
+        return
+    with closing(sqlite3.connect(config.USAGE_DB, timeout=5)) as db, db:
+        db.executescript(_TABLES)
+        for table in ("messages", "model_calls"):
+            db.execute(f"DELETE FROM {table} WHERE user = ?", (username,))
+
+
 def record_message(user, agent, seconds, error=None):
     """error: the type of the exception, such as "APIError", or None if it was answered."""
     _insert("messages", user, agent, seconds, error)

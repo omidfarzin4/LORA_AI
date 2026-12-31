@@ -4,6 +4,7 @@
 import asyncio
 import os
 import sys
+import tempfile
 import traceback
 from pathlib import Path
 
@@ -23,19 +24,25 @@ if not LOCAL_SERVER_PATH.exists():
 
 
 
-config = {
-    "mcpServers": {
-        "locals": {
-            "command": sys.executable,
-            "args": [str(LOCAL_SERVER_PATH)],
-        },
+def _config(username):
+    """The server gets the signed-in user from here, not from the planner.
+    A new dictionary each time, because users can chat at the same moment."""
+    # The server does not inherit TMPDIR, and would look for uploads in another folder.
+    return {
+        "mcpServers": {
+            "locals": {
+                "command": sys.executable,
+                "args": [str(LOCAL_SERVER_PATH)],
+                "env": {"LORA_USERNAME": username or "",
+                        "TMPDIR": tempfile.gettempdir()},
+            },
+        }
     }
-}
 
 
-async def connect():
-    """Open a connection to all configured MCP servers and return the client."""
-    client = Client(config)
+async def connect(username=None):
+    """Open a connection to the MCP server for this user and return the client."""
+    client = Client(_config(username))
     await client.__aenter__()
     print("Connected to MCP servers.")
     return client

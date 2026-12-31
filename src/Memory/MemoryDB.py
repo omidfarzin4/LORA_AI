@@ -6,7 +6,10 @@ import chromadb
 
 Database = chromadb.PersistentClient(path=config.Memory_DB["path"])
 
-def Add_to_Memorydb(embedding,conversation):
+def Add_to_Memorydb(embedding,conversation,username):
+    """username owns the chat: the access rules (Users/access.py) decide who else can search it."""
+    if not username:
+        raise ValueError("A saved chat needs an owner.")
 
     collection  = Database.get_or_create_collection(name = config.Memory_DB["name"])
 
@@ -16,6 +19,7 @@ def Add_to_Memorydb(embedding,conversation):
 
 
     metadatas=[{
+            "user": username,
 
             "date": now.isoformat(),          # for reading/printing
             "timestamp": now.timestamp(),     # for filtering/sorting

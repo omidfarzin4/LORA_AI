@@ -27,7 +27,8 @@ def _collection(db_config):
 
 
 def files():
-    """One row per ingested file. Pages are the pages that have text."""
+    """One row per ingested file. Pages are the pages, slides, sheets or parts
+    that have text."""
     collection = _collection(config.Local_files_DB)
     metas = collection.get(include=["metadatas"])["metadatas"] if collection else []
     if not metas:
@@ -40,9 +41,11 @@ def files():
     return table[FILE_COLUMNS]
 
 
-def saved_chats():
+def chats():
+    """The owner of every saved chat. None for chats saved before owners were recorded."""
     collection = _collection(config.Memory_DB)
-    return collection.count() if collection else 0
+    metas = collection.get(include=["metadatas"])["metadatas"] if collection else []
+    return pd.Series([(meta or {}).get("user") for meta in metas], dtype=object)
 
 
 def _read(table, columns):
@@ -63,14 +66,15 @@ def model_calls():
     return _read("model_calls", CALL_COLUMNS)
 
 
-def users(file_table, message_table):
+def users(file_table, message_table, chat_owners):
     """One row per signed-up user, with their files and activity."""
     rows = []
     for name, user in load_users().items():
         sent = message_table[message_table["user"] == name]
         rows.append({"user": name, "signed_up": pd.to_datetime(user.get("created")),
                      "files": int((file_table["user"] == name).sum()),
+                     "chats": int((chat_owners == name).sum()),
                      "messages": len(sent), "last_active": sent["time"].max(),
                      "folder": user["root_dir"]})
-    return pd.DataFrame(rows, columns=["user", "signed_up", "files", "messages",
+    return pd.DataFrame(rows, columns=["user", "signed_up", "files", "chats", "messages",
                                        "last_active", "folder"])

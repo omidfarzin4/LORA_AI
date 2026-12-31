@@ -38,7 +38,7 @@ async def agent(user_request, model=None, use_notion=True,history = None, userna
 
 
     
-    client = await connect()
+    client = await connect(username)
     print("Connected to the MCP server; agent is running !! ")
     try:
         graph = build_graph(client)

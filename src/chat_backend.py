@@ -14,6 +14,7 @@ from pathlib import Path
 
 import config
 from llm import MODELS, responder_llm
+from Local_files.documents import READERS
 from Manager.manager import (Notion_agent, QC_Agent, Reader_Agent,
                              Research_Agent, System_prompt as ROUTER_PROMPT)
 from Usage import usage
@@ -22,9 +23,8 @@ from Users.users import add_user, get_user     # also used by app.py
 AGENTS = {"Notion": Notion_agent, "Research": Research_Agent, "Morphotonics": QC_Agent,
           "Reader": Reader_Agent}
 GENERAL = "LLM"          # the name the manager uses for "no agent needed"
-UPLOADS_DIR = config.UPLOADS_DIR
 IMAGE_TYPES = ["png", "jpg", "jpeg", "tif", "tiff", "bmp"]     # for Morphotonics
-DOCUMENT_TYPES = ["pdf", "docx", "pptx", "xlsx"]               # for Reader
+DOCUMENT_TYPES = [suffix.lstrip(".") for suffix in READERS]    # for Reader
 
 GENERAL_PROMPT = "You are a helpful assistant Lora, answer my question."
 
@@ -48,10 +48,11 @@ def quality_control_problems():
     return problems
 
 
-def save_upload(name, data):
-    """Save an uploaded file and return its path."""
-    UPLOADS_DIR.mkdir(exist_ok=True)
-    path = UPLOADS_DIR / f"{uuid.uuid4().hex[:8]}_{Path(name).name}"
+def save_upload(name, data, username):
+    """Save a file in the user's own upload folder and return its path."""
+    folder = config.uploads_dir(username)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{uuid.uuid4().hex[:8]}_{Path(name).name}"
     path.write_bytes(data)
     return str(path)
 
@@ -126,20 +127,19 @@ def ask(prompt, history=(), agent=None, model=None, on_agent=None, document=None
 
 
 def sync_files(username, progress=print):
-    """Read the new and edited PDF files in the user's root directory into Local_files.
+    """Read the new and edited documents in the user's root directory into Local_files.
     Returns the number of files that were updated."""
     from Local_files import ingest
 
-    root = get_user(username)["root_dir"]
-    # An unavailable folder looks empty to ingest, which would then remove all its files.
-    if not Path(root).is_dir():
-        raise ValueError(f"The folder {root} is not available.")
     return ingest.main(username, progress=progress)
 
 
-def save_to_memory(history):
-    """Store the chat in the Memory database, like Chatbot.py does on exit."""
+def save_to_memory(history, username):
+    """Store the chat in the Memory database, with the user as its owner."""
     from Memory.Chat_Memory import create_chat_session_emb
     from Memory.MemoryDB import Add_to_Memorydb
 
-    Add_to_Memorydb(*create_chat_session_emb(history))
+    # The admin can delete a user who still has a chat open.
+    if get_user(username) is None:
+        raise ValueError("Your account no longer exists.")
+    Add_to_Memorydb(*create_chat_session_emb(history), username)

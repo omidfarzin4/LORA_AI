@@ -26,6 +26,15 @@ Local_filesdb/
 # Signed-up users (username -> root directory)
 users.json
 
+# Who may search whose files and chats
+access.json
+access.tmp
+users.tmp
+
+# The folder of the shared library
+project.json
+project.tmp
+
 # Usage numbers for the admin page
 usage.db*
 

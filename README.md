@@ -8,7 +8,7 @@ act through [MCP](https://modelcontextprotocol.io) tools.
 | Agent | What it does | Tools |
 |---|---|---|
 | **Notion** | Reads and writes in your Notion workspace | Notion's hosted MCP server |
-| **Research** | Searches saved chats and the PDFs in your folder; tells the time; calculates salary | `search`, `current_time`, `calculate_salary` |
+| **Research** | Searches saved chats and the documents in your folder; tells the time; calculates salary | `search`, `current_time`, `calculate_salary` |
 | **File reader** (`Reader` in the code) | Reads, summarizes and searches a PDF, Word, PowerPoint or Excel file you attach, and calculates with Excel tables | `document_overview`, `read_document`, `search_document`, `query_table` |
 | **Quality control** (`Morphotonics` in the code) | Measures intensity, defects and yield in waveguide images | `analyze_waveguide_image` |
 | **General chat** | Answers general questions without an agent | None |
@@ -50,7 +50,7 @@ flowchart TD
 
 **Privacy:** planning always uses OpenAI, even when a local model writes the
 answer. When an agent runs, your message, the chat history and the tool results
-(which can include Notion content, saved chats, PDF excerpts and text from attached
+(which can include Notion content, saved chats, document excerpts and text from attached
 documents) are sent to OpenAI.
 
 ## Requirements
@@ -109,7 +109,7 @@ Optional settings:
 | `MODEL_openai_mini` | `gpt-5.4-mini` | The `openai-mini` choice in the sidebar |
 | `LOCAL_FILES_DB_PATH` | `./Local_filesdb` | Vector store for local files |
 
-Git ignores `src/.env`, `users.json`, `usage.db`, the saved Notion login (`.mcp_tokens/`) and the
+Git ignores `src/.env`, `users.json`, `access.json`, `project.json`, `usage.db`, the saved Notion login (`.mcp_tokens/`) and the
 `memorydb/`, `Notiondb/` and `Local_filesdb/` stores. Keep them private.
 
 ## Usage
@@ -121,9 +121,26 @@ uv run streamlit run src/app.py
 ```
 
 Enter a username to sign in. A new user also gives a root directory: Lora reads every
-PDF in it, including subfolders, into `Local_filesdb/`, so the Research agent can search
-them. Each sign-in reads only new and edited files. Users are stored in `users.json`,
-without passwords, and the file database is shared: every user can search all files.
+PDF, Word (`.docx`), PowerPoint (`.pptx`) and Excel (`.xlsx`) file in it, including
+subfolders, into `Local_filesdb/`, so the Research agent can search them. Each sign-in reads only new and edited files. Users are stored in `users.json`,
+without passwords.
+
+### Who can search what
+
+The document store and the saved chats are shared databases, but every record has an owner. By
+default users can search only their own files and chats. Give someone access to a
+colleague's files or chats, or take it away, in the **Access** tab of the
+[admin page](#admin-page), or from the project folder:
+
+```bash
+cd src && uv run python -m Users.access grant <user> <colleague> files
+cd src && uv run python -m Users.access revoke <user> <colleague> chats
+cd src && uv run python -m Users.access
+```
+
+The last command shows the rules, which are stored in `access.json`. They are checked at
+every search. Chats saved before owners were recorded are hidden from everyone. A saved
+chat can quote a colleague's file, and keeps that text after the access is taken away.
 
 In the sidebar you can:
 
@@ -137,6 +154,26 @@ The first time the Notion agent runs, a browser window opens so you can log in t
 Notion. The login is saved encrypted in `src/.mcp_tokens/`. Delete that folder to
 log in again.
 
+### Shared library (SharePoint)
+
+The project can have one shared folder whose documents every signed-up user can search, next to
+their own files. To use a SharePoint folder:
+
+1. Open the folder in SharePoint and select **Sync** or **Add shortcut to OneDrive**.
+   OneDrive on the computer that runs Lora then shows it as a normal folder.
+2. Open the **Shared library** tab of the [admin page](#admin-page), enter the path of that
+   folder and select **Save and read files**. On a Mac, OneDrive folders are in
+   `~/Library/CloudStorage/`.
+
+Lora doesn't check SharePoint's permissions: everyone who can sign in to Lora can search
+everything in this folder. Files that are only online are downloaded when Lora reads them.
+New and edited files are found after a **Re-scan**, or by running this, for example every
+night:
+
+```bash
+cd src && uv run python -m Local_files.ingest --library
+```
+
 ### Attach a file
 
 Attach one file at a time in the chat box:
@@ -148,26 +185,36 @@ Attach one file at a time in the chat box:
   [Quality control](#quality-control).
 
 You can ask follow-up questions about a file in the same chat. Attached files are saved
-in `lora_uploads/` in the system's temporary folder, not in `Local_filesdb/`, so the
-Research agent can't search them.
+in a folder per user in `lora_uploads/` in the system's temporary folder, not in `Local_filesdb/`, so the
+Research agent can't search them. The file reader only opens files you attached yourself.
 
 ### Admin page
 
-See the users, the ingested files and how Lora is used:
+See the users, the ingested files and how Lora is used, choose who can search what, set the
+shared library, and delete users or their content:
 
 ```bash
 uv run streamlit run src/admin.py --server.address localhost --server.port 8502
 ```
 
-The page has no login, so it only works on the computer that runs it. It can't change
-anything. Usage is recorded in `usage.db` from the first message sent through the app;
+The **Access** tab draws everyone with their files and saved chats. Click a person, choose
+the colleagues whose files or chats they can search, and select **Save access**.
+
+Under **Delete** in the **Users** tab, choose a user and delete some of their content
+(ingested files, saved chats, attached files, usage history), or the whole user. This can't
+be undone. The documents in the user's own folder are kept, so while the account exists they are
+ingested again at the next sign-in. Copies of Lora that use the same database paths in
+`src/.env` share the files and chats, so deleting them here deletes them there too.
+
+The page has no login, so it only works on the computer that runs it. Usage is recorded in `usage.db` from the first message sent through the app;
 messages sent with `Manager.manager` are not counted, only their model calls. The log
 holds usernames, times, agents, models, token counts and error types, not the text of
 messages or answers.
 
 ### Command line
 
-Ask one question, without chat history:
+Ask one question, without chat history. There is no signed-in user here, so files and saved
+chats are not searched:
 
 ```bash
 cd src && uv run python -m Manager.manager
@@ -181,7 +228,7 @@ cd src && uv run python -m Agent.Reader.mcp_client
 cd src && uv run python -m Agent.QualityControl.mcp_client
 ```
 
-Update a signed-up user's PDF files, or rebuild them with `--full`:
+Update a signed-up user's documents, or rebuild them with `--full`:
 
 ```bash
 cd src && uv run python -m Local_files.ingest <username>
@@ -208,10 +255,12 @@ folder. The operating system deletes them after a while, so copy the ones you wa
 ## Project structure
 
 ```
+assets/                  Logo (light and dark theme) and browser tab icon
 models/                  YOLO models for quality control
 src/
 ├── app.py               Streamlit chat interface
-├── admin.py             Admin page (users, files and usage)
+├── admin.py             Admin page (users, access, files, shared library and usage)
+├── branding.py          Shows the logo on both pages
 ├── chat_backend.py      Connects the interface to the agents
 ├── config.py            Settings, loaded from src/.env
 ├── llm.py               Chat and embedding calls (local server and OpenAI)
@@ -224,9 +273,14 @@ src/
 │   ├── Reader/          File reader agent and its MCP server
 │   └── QualityControl/  Quality control agent, MCP server and image analysis
 ├── Admin/overview.py    Collects the data for the admin page
+├── Admin/access_graph.py  Draws who can search what
+├── Admin/delete.py      Deletes users and their content
 ├── Usage/usage.py       Records messages and model calls
 ├── Users/users.py       Usernames and their root directories
-├── Local_files/ingest.py  Reads a user's PDF files into the vector store
+├── Users/access.py      Who may search whose files and chats
+├── Local_files/ingest.py  Reads documents into the vector store
+├── Local_files/documents.py  Extracts the text of every supported file type
+├── Local_files/library.py  The folder of the shared library
 ├── Memory/              Saves chats to the vector store
 ├── Context/RAG.py       Vector store search helpers (imported, but not called yet)
 └── MCP/                 Earlier shared MCP client and server (not used by the agents)
@@ -250,7 +304,7 @@ planner finds it automatically and reads its docstring, so describe when to use 
 
 **Change the embedding model:** existing vectors only work with the model that
 made them, so delete `memorydb/` and `Local_filesdb/` after changing `EMBEDDING_MODEL`, then sign in
-again to rebuild the PDF store. This also deletes your saved chats.
+again to rebuild the document store. This also deletes your saved chats.
 
 ## Known limitations
 
@@ -260,7 +314,12 @@ again to rebuild the PDF store. This also deletes your saved chats.
   for `.env` in the wrong folder. It loads normally through the app and the manager.
 - **`Notiondb/` isn't used.** The Notion agent works through Notion's MCP server.
 - **Scanned PDFs can't be searched** by the Research agent, because it needs a text layer.
-- **Sign-in is not access control.** There are no passwords, and saved chats and PDF files
-  are shared by all users. Only run Lora where you trust everyone who can open it.
+  The same goes for pictures in Word, PowerPoint and Excel files.
+- **Long Excel sheets are only partly searched:** the first 2,000 rows of each sheet are
+  stored (`MAX_SHEET_ROWS` in `src/Local_files/ingest.py`). Attach the file in the chat to
+  calculate with all rows.
+- **Old Office files** (`.doc`, `.ppt`, `.xls`) are skipped. Save them in the new format.
+- **Sign-in is not access control.** There are no passwords, so anyone can type a
+  colleague's username and get their access. Only run Lora where you trust everyone who can open it.
 - **`requirement.txt` is out of date.** Install with `uv sync` instead.
 - **There are no automated tests.**

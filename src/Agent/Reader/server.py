@@ -1,3 +1,4 @@
+import os
 import re
 import sys
 from contextlib import redirect_stdout
@@ -7,62 +8,27 @@ from typing import Literal
 
 from fastmcp import FastMCP
 
+import config
+from Local_files.documents import READERS, load_sheets
+
 mcp = FastMCP("Reader Server")
+
+# The signed-in user, set by mcp_client.connect(); the planner can't change it.
+USERNAME = os.getenv("LORA_USERNAME")
 
 # What one section is called in each file type.
 UNITS = {".pdf": "page", ".docx": "part", ".pptx": "slide", ".xlsx": "sheet"}
 MAX_CHARS = 12_000     # most text one tool call returns, so the prompt stays small
-PART_CHARS = 3_000     # Word files have no fixed pages, so they are split into parts
 MAX_ROWS = 50          # most table rows query_table returns
 
 
 # ---------- extraction ----------
-def _read_pdf(path):
-    import pymupdf4llm
-
-    pages = pymupdf4llm.to_markdown(path, page_chunks=True)
-    return [(f"Page {i}", page["text"]) for i, page in enumerate(pages, start=1)]
-
-
-def _read_pptx(path):
-    from markitdown import MarkItDown
-
-    text = MarkItDown().convert(path).text_content
-    # MarkItDown puts "<!-- Slide number: 1 -->" before every slide.
-    pieces = re.split(r"<!-- Slide number: (\d+) -->", text)
-    return [(f"Slide {n}", body) for n, body in zip(pieces[1::2], pieces[2::2])]
-
-
-def _read_docx(path):
-    from markitdown import MarkItDown
-
-    text = MarkItDown().convert(path).text_content
-    parts, current = [], ""
-    for paragraph in text.split("\n\n"):
-        if current and len(current) + len(paragraph) > PART_CHARS:
-            parts.append(current)
-            current = ""
-        current += paragraph + "\n\n"
-    parts.append(current)
-    return [(f"Part {i}", part) for i, part in enumerate(parts, start=1)]
-
-
-def _read_xlsx(path):
-    return [(f"Sheet {name}", table.to_csv(index=False))
-            for name, table in _load_sheets(path).items()]
-
-
-def _load_sheets(path):
-    import pandas as pd
-
-    return pd.read_excel(path, sheet_name=None)     # {sheet name: table}
-
-
-READERS = {".pdf": _read_pdf, ".docx": _read_docx, ".pptx": _read_pptx, ".xlsx": _read_xlsx}
-
-
 def _check(file_path):
     path = Path(file_path).expanduser().resolve()
+    # Only files this user attached: other files on this computer would bypass the access
+    # rules. Checked first, so the answer doesn't reveal whether another file exists.
+    if not USERNAME or not path.is_relative_to(config.uploads_dir(USERNAME).resolve()):
+        raise ValueError("Only files attached in the chat can be read.")
     if not path.is_file():
         raise ValueError(f"File not found: {path}")
     if path.suffix.lower() not in READERS:
@@ -197,7 +163,7 @@ def query_table(
     path = _check(file_path)
     if path.suffix.lower() != ".xlsx":
         raise ValueError("query_table only works with .xlsx files.")
-    sheets = _load_sheets(path)
+    sheets = load_sheets(path)
     sheet = sheet or next(iter(sheets))
     if sheet not in sheets:
         raise ValueError(f"No sheet '{sheet}'. Sheets: {list(sheets)}")

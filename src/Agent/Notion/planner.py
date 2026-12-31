@@ -87,7 +87,7 @@ def _parse_plan(raw: str) -> dict:
 # SOURCES = {
 #     "Notion": "the user's start-up Notion workspace: company pages, meetings, "
 #               "stakeholders, plans, tasks and notes.",
-#     "Local_files": "a shared database of PDF files (papers, reports, manuals, "
+#     "Local_files": "a shared database of PDF, Word, PowerPoint and Excel files (papers, reports, manuals, "
 #                    "contracts and other documents) that the users keep on their computers.",
 # }
 
@@ -150,7 +150,7 @@ Rules:
 4. Never repeat a tool call that already succeeded with the same arguments.
 5. If a tool needs arguments you don't have (from the question or the sources), do not invent them.
    Choose FINISH instead.
-6. Check the Available sources first (the user's Notion pages, the users' PDF files from Local_files,
+6. Check the Available sources first (the user's Notion pages, the users' documents from Local_files,
    past conversations from Memory, and current session history).
    They are search results and may be irrelevant: use only the ones that relate to the question.
    - If the relevant sources already answer a part of the question that is not live data

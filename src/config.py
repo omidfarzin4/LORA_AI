@@ -1,5 +1,6 @@
 from dotenv import load_dotenv
 from pathlib import Path
+import hashlib
 import os
 import tempfile
 
@@ -13,6 +14,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # Uploaded files and annotated images. This is the system's temporary folder: the
 # operating system deletes old files itself.
 UPLOADS_DIR = Path(tempfile.gettempdir()) / "lora_uploads"
+
+
+def uploads_dir(username):
+    """The folder for one user's uploaded files. Hashed, because a username can hold
+    characters that are not allowed in a folder name."""
+    return UPLOADS_DIR / hashlib.sha256((username or "").encode()).hexdigest()[:16]
 
 
 def _db_path(env_name):
@@ -38,12 +45,20 @@ Notion_DB = {"path":_db_path("Notion_DB_PATH"),
 
 Notion_page_ID = os.getenv("Notion_page_ID")
 
-# Shared database for every user's PDF files (one Chroma collection: "Local_files").
+# Shared database for every user's documents (one Chroma collection: "Local_files").
 Local_files_DB = {"path":str(PROJECT_ROOT / os.getenv("LOCAL_FILES_DB_PATH", "./Local_filesdb")),
                   "name":"Local_files"}
 
 # Signed-up users: {username: {"root_dir": ..., "created": ...}}
 USERS_FILE = PROJECT_ROOT / "users.json"
+
+# Who may search whose files and chats (see Users/access.py).
+ACCESS_FILE = PROJECT_ROOT / "access.json"
+
+# The folder of the shared library (see Local_files/library.py), and the name that owns its
+# files in the database. Nobody can sign up with this name.
+PROJECT_FILE = PROJECT_ROOT / "project.json"
+LIBRARY_OWNER = "Shared library"
 
 # Usage numbers for the admin page (see Usage/usage.py).
 USAGE_DB = PROJECT_ROOT / "usage.db"

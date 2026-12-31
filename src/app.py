@@ -7,6 +7,7 @@ from pathlib import Path
 
 import streamlit as st
 
+import branding
 import chat_backend as backend
 
 logger = logging.getLogger(__name__)
@@ -34,7 +35,8 @@ SUGGESTIONS = {
 }
 AVATARS = {"user": ":material/person:", "assistant": ":material/auto_awesome:"}
 
-st.set_page_config(page_title="Lora", page_icon=":material/auto_awesome:")
+st.set_page_config(page_title="Lora", page_icon=branding.PAGE_ICON)
+branding.show_logo()
 
 state = st.session_state
 state.setdefault("username", None)   # the signed-in user
@@ -76,9 +78,9 @@ def sign_out():
 
 
 def scan_files(username):
-    """Read the user's PDF files into Local_files, showing the progress."""
+    """Read the user's documents into Local_files, showing the progress."""
     state.scan_error = None
-    with st.status("Reading your PDF files", expanded=True) as status:
+    with st.status("Reading your documents", expanded=True) as status:
         try:
             updated = backend.sync_files(username, progress=st.write)
         except Exception as e:
@@ -111,9 +113,10 @@ def sign_in_page():
             sign_in(username)
         return
 
-    st.write(f"**{username}** is new here. Which folder holds your PDF files?")
+    st.write(f"**{username}** is new here. Which folder holds your documents?")
     root_dir = st.text_input("Root directory", placeholder="/Users/you/Documents/papers",
-                             help="Lora reads every PDF in this folder and its subfolders.").strip()
+                             help="Lora reads every PDF, Word (.docx), PowerPoint (.pptx) and "
+                                  "Excel (.xlsx) file in this folder and its subfolders.").strip()
     if st.button("Sign up", icon=":material/person_add:", type="primary", disabled=not root_dir):
         try:
             backend.add_user(username, root_dir)
@@ -125,7 +128,7 @@ def sign_in_page():
 
 def save_chat():
     try:
-        backend.save_to_memory(chat_history())
+        backend.save_to_memory(chat_history(), state.username)
     except Exception as e:
         logger.exception("Saving to Memory failed")
         st.toast(f"The chat was not saved: {e}", icon=":material/error:")
@@ -156,6 +159,9 @@ def show_message(role, text, agent=None, file=None, images=()):
 # ---------- sign in ----------
 user = backend.get_user(state.username) if state.username else None
 if user is None:
+    if state.username:      # deleted on the admin page: the next person must not see this chat
+        sign_out()
+        st.rerun()
     sign_in_page()
     st.stop()
 
@@ -163,7 +169,6 @@ if user is None:
 qc_problems = backend.quality_control_problems()
 
 with st.sidebar:
-    st.title("Lora")
     st.button("New chat", icon=":material/add:", on_click=new_chat, width="stretch",
               disabled=not (state.messages or state.pending))
     unsaved = len(state.messages) > state.saved_count
@@ -188,7 +193,7 @@ with st.sidebar:
     st.markdown(f":material/person: **{state.username}**")
     st.caption(f":material/folder: {user['root_dir']}")
     if st.button("Re-scan my files", icon=":material/sync:", width="stretch",
-                 help="Reads new and edited PDF files, so the Research agent can search them."):
+                 help="Reads new and edited documents, so the Research agent can search them."):
         scan_files(state.username)
     if state.scan_error:
         st.warning(f"Your files were not updated. {state.scan_error}")
@@ -202,7 +207,8 @@ typed = st.chat_input("Message Lora", accept_file=True, file_type=file_types)
 if typed:
     file = None
     if typed.files:
-        file = backend.save_upload(typed.files[0].name, typed.files[0].getvalue())
+        file = backend.save_upload(typed.files[0].name, typed.files[0].getvalue(),
+                                   state.username)
     default = "Analyze this image." if file and backend.is_image(file) else "Summarize this document."
     submit(typed.text or default, file)
 
